@@ -4,8 +4,9 @@
   X-Frame-Options: DENY
   Permissions-Policy: camera=(), microphone=(), geolocation=()
 
+# no-cache = เบราว์เซอร์ต้องถามเซิร์ฟเวอร์ทุกครั้ง (ใช้ ETag จึงยังเร็ว) หน้าเว็บจึงเห็นเวอร์ชันใหม่ทันทีหลัง deploy
 /js/*
-  Cache-Control: public, max-age=300
+  Cache-Control: no-cache
 
 /css/*
-  Cache-Control: public, max-age=300
+  Cache-Control: no-cache
