@@ -97,21 +97,22 @@ function renderAssess(){
       '<span class="cnt" id="cnt-'+ci+'">'+(x.shown?('ทำไม่ได้ <b>'+x.ticked.length+'</b>/'+x.shown):'')+'</span>'+
       '<span class="cstat '+st[0]+'" id="cst-'+ci+'">'+st[1]+'</span></summary><div class="cat-body">';
     if(x.shown===0) html+='<div class="emptynote">ไม่มีงานที่ต้องประเมินในระดับ '+(ti===0?"S":"S–"+LV[ti])+'</div>';
+    var noNew=[];
     for(var lv=0;lv<=ti;lv++){
       var items=c.items.filter(function(it){return it.lv===lv;});
       if(items.length){
-        html+='<div class="lvgroup"><div class="lvhead"><span class="lvb">'+LV[lv]+'</span><span>ติ๊กเลือก งานระดับ '+LV[lv]+' <span class="cantword">ที่ยังทำไม่ได้</span></span></div>';
+        html+='<div class="lvgroup"><div class="lvhead"><span class="lvb">'+LV[lv]+'</span><span>ติ๊กเลือก งานระดับ '+LV[lv]+' <span class="cantword">ที่ยังทำไม่ได้</span></span></div><div class="items">';
         items.forEach(function(it){
           var on=!!w.ticks[it.id];
           html+='<label class="item'+(on?" is-cant":"")+'" for="chk-'+esc(it.id)+'"><input type="checkbox" id="chk-'+esc(it.id)+'" data-id="'+esc(it.id)+'"'+(on?" checked":"")+'>'+
                 '<span class="txt">'+esc(it.text)+'</span><span class="cant">ทำไม่ได้</span></label>';
         });
-        html+='</div>';
+        html+='</div></div>';
       } else if(lv>0 && x.shown>0){
-        var prev=-1; for(var p=lv-1;p>=0;p--){ if(c.items.some(function(it){return it.lv===p;})){prev=p;break;} }
-        if(prev>=0) html+='<div class="lvgroup"><div class="lvhead"><span class="lvb">'+LV[lv]+'</span><span class="same">เหมือนระดับ '+LV[prev]+' ไม่มีงานเพิ่ม</span></div></div>';
+        noNew.push(LV[lv]);
       }
     }
+    if(noNew.length) html+='<div class="samenote">ระดับ '+noNew.join(", ")+' ไม่มีงานเพิ่มจากระดับก่อนหน้า</div>';
     html+='</div></details>';
   });
   $("catList").innerHTML=html;
@@ -150,6 +151,11 @@ $("catList").addEventListener("change",function(e){
     var st=catStatus(x,res); cs.className="cstat "+st[0]; cs.textContent=st[1]; });
   renderResult();
 });
+function setAllOpen(open){
+  document.querySelectorAll("#catList details.cat").forEach(function(d){ d.open=open; openState[cur+"|"+d.getAttribute("data-ci")]=open; });
+}
+$("collapseAll").addEventListener("click",function(){ setAllOpen(false); });
+$("expandAll").addEventListener("click",function(){ setAllOpen(true); });
 $("catList").addEventListener("toggle",function(e){ var d=e.target; if(d.matches&&d.matches("details.cat")) openState[cur+"|"+d.getAttribute("data-ci")]=d.open; },true);
 
 function save(status){

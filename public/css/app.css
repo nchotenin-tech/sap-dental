@@ -79,17 +79,19 @@ details.cat[open] .chev{transform:rotate(90deg)}
 .cstat{font-size:.76rem;font-weight:700;padding:3px 10px;border-radius:999px;white-space:nowrap}
 .cs-ok{background:var(--ok-bg);color:var(--ok)} .cs-bad{background:var(--bad-bg);color:var(--bad)} .cs-opt{background:var(--opt-bg);color:var(--opt)}
 .cat-body{padding:0 15px 13px;border-top:1px solid var(--border)}
-.lvgroup{padding-top:11px}
+.lvgroup{padding-top:10px}
 .lvhead{display:flex;align-items:center;gap:8px;font-size:.8rem;font-weight:700;color:var(--muted);margin-bottom:6px}
+.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px}
+.samenote{font-size:.78rem;color:var(--muted);font-style:italic;padding-top:9px}
 .lvhead .cantword{color:var(--bad)}
 .lvb{font-family:var(--display);font-weight:700;font-size:.76rem;min-width:30px;text-align:center;padding:2px 7px;border-radius:6px;background:var(--primary-weak);color:var(--primary-deep);flex:none;display:inline-block}
 .lvhead .same{font-weight:500;font-style:italic}
-.item{display:flex;align-items:flex-start;gap:11px;padding:9px 11px;border-radius:var(--r-sm);border:1px solid var(--border);background:var(--surface-2);margin-bottom:6px;cursor:pointer}
+.item{display:flex;align-items:flex-start;gap:9px;padding:7px 9px;border-radius:var(--r-sm);border:1px solid var(--border);background:var(--surface-2);cursor:pointer;min-width:0}
 .item:hover{border-color:var(--border-strong)}
 .item input{appearance:none;-webkit-appearance:none;flex:none;width:21px;height:21px;margin:1px 0 0;border:2px solid var(--border-strong);border-radius:6px;background:var(--surface);display:grid;place-items:center;cursor:pointer}
 .item input:checked{background:var(--bad);border-color:var(--bad)}
 .item input:checked::after{content:"";width:10px;height:10px;background:#fff;clip-path:polygon(15% 0,50% 35%,85% 0,100% 15%,65% 50%,100% 85%,85% 100%,50% 65%,15% 100%,0 85%,35% 50%,0 15%)}
-.item .txt{flex:1;min-width:0;font-size:.93rem}
+.item .txt{flex:1;min-width:0;font-size:.88rem;line-height:1.35}
 .item .cant{display:none;flex:none;font-size:.72rem;font-weight:700;color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,transparent);padding:2px 8px;border-radius:999px}
 .item.is-cant{background:var(--bad-bg);border-color:color-mix(in srgb,var(--bad) 45%,transparent)}
 .item.is-cant .txt{color:var(--bad);font-weight:600}
@@ -202,3 +204,13 @@ tr.click{cursor:pointer} tr.click:hover td{background:var(--surface-2)}
 .copybox{width:100%;height:140px;margin-top:10px;font-family:ui-monospace,monospace;font-size:.75rem;border-radius:9px;border:1px solid var(--border);background:var(--surface-2);color:var(--fg);padding:8px}
 .foot{color:var(--muted);font-size:.78rem;text-align:center;margin-top:10px;padding:16px 0;border-top:1px solid var(--border)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.howto{align-items:center}
+.howto>div:nth-child(2){flex:1;min-width:0}
+.foldbtns{display:flex;gap:6px;flex-wrap:wrap}
+.btn-mini{border:1px solid var(--border);background:var(--surface-2);color:var(--fg);border-radius:8px;padding:6px 10px;font-size:.8rem;font-weight:600;white-space:nowrap}
+.btn-mini:hover{border-color:var(--border-strong)}
+.item input{width:19px;height:19px}
+.item .cant{font-size:.68rem;padding:1px 7px}
+details.cat>summary{padding:11px 14px}
+.cat-body{padding:0 14px 12px}
+@media(max-width:560px){.howto{flex-wrap:wrap}}
