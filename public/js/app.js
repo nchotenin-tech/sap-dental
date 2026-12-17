@@ -76,6 +76,9 @@ function renderSel(){
   }).join("");
   sel.value=cur;
 }
+function specIcon(cat,cls){
+  return '<img class="'+(cls||"spec-ic")+'" src="/icons/spec-'+cat+'.webp" alt="" width="40" height="40" loading="lazy" onerror="this.style.visibility=\'hidden\'">';
+}
 function catStatus(x,res){
   if(x.shown===0) return ["cs-ok","ไม่มีงานในระดับนี้"];
   if(x.capable) return ["cs-ok","ทำได้ครบ"];
@@ -93,7 +96,7 @@ function renderAssess(){
     var st=catStatus(x,res);
     var tag=c.g==="main"?'<span class="tag main">สาขาหลัก</span>':(c.g==="other"?'<span class="tag other">งานเฉพาะทางอื่น</span>':'');
     html+='<details class="cat '+(c.g==="main"?"main":"")+'" data-ci="'+ci+'"'+(isOpen?" open":"")+'><summary>'+CHEV+
-      '<span class="cat-name">'+c.cat+'. '+esc(c.n)+tag+'</span>'+
+      specIcon(c.cat)+'<span class="cat-name">'+c.cat+'. '+esc(c.n)+tag+'</span>'+
       '<span class="cnt" id="cnt-'+ci+'">'+(x.shown?('ทำไม่ได้ <b>'+x.ticked.length+'</b>/'+x.shown):'')+'</span>'+
       '<span class="cstat '+st[0]+'" id="cst-'+ci+'">'+st[1]+'</span></summary><div class="cat-body">';
     if(x.shown===0) html+='<div class="emptynote">ไม่มีงานที่ต้องประเมินในระดับ '+(ti===0?"S":"S–"+LV[ti])+'</div>';
@@ -268,7 +271,7 @@ function renderReports(ev,done){
     var e=ev[h.code], body="", groups={};
     e.blocking.concat(e.optional).forEach(function(id){ var it=ITEM_BY_ID[id]; (groups[it.cat]=groups[it.cat]||[]).push(it); });
     Object.keys(groups).sort(function(a,b){return a-b;}).forEach(function(c){
-      body+='<div class="rsec">'+c+'. '+esc(groups[c][0].catName)+'</div><ul>'+groups[c].map(function(it){ var b=e.blockingSet[it.id]; return '<li class="'+(b?"":"opt")+'"><span class="lvb">'+LV[it.lv]+'</span><span>'+esc(it.text)+(b?"":" <small>(ไม่กระทบเกณฑ์)</small>")+'</span></li>'; }).join("")+'</ul>';
+      body+='<div class="rsec">'+specIcon(c,"spec-ic xs")+c+'. '+esc(groups[c][0].catName)+'</div><ul>'+groups[c].map(function(it){ var b=e.blockingSet[it.id]; return '<li class="'+(b?"":"opt")+'"><span class="lvb">'+LV[it.lv]+'</span><span>'+esc(it.text)+(b?"":" <small>(ไม่กระทบเกณฑ์)</small>")+'</span></li>'; }).join("")+'</ul>';
     });
     if(!e.otherPass) body+='<div class="rnote">งานเฉพาะทางอื่นผ่าน '+e.otherSat+' สาขา ต้องทำได้ครบเพิ่มอีก '+e.shortfall+' สาขา</div>';
     if(!e.dentPass) body+='<div class="rnote">ทันตแพทย์: '+esc(e.dentGap.join(" · "))+'</div>';
@@ -314,7 +317,7 @@ function renderRule(){
 function renderRef(){
   var h='<thead><tr><th style="text-align:left">ประเภทงาน</th>'+LV.map(function(l){return '<th>'+l+'</th>';}).join("")+'</tr></thead><tbody>';
   CATS.forEach(function(c){
-    h+='<tr><th>'+c.cat+'. '+esc(c.n)+(c.g==="main"?' <span class="tag main">สาขาหลัก</span>':'')+'</th>';
+    h+='<tr><th><div class="refname">'+specIcon(c.cat,"spec-ic sm")+'<span>'+c.cat+'. '+esc(c.n)+(c.g==="main"?' <span class="tag main">สาขาหลัก</span>':'')+'</span></div></th>';
     for(var lv=0;lv<LV.length;lv++){
       var items=c.items.filter(function(it){return it.lv===lv;});
       if(items.length){ h+='<td><ul>'+items.map(function(it){return '<li>'+esc(it.text)+'</li>';}).join("")+'</ul></td>'; continue; }

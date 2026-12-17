@@ -214,3 +214,9 @@ tr.click{cursor:pointer} tr.click:hover td{background:var(--surface-2)}
 details.cat>summary{padding:11px 14px}
 .cat-body{padding:0 14px 12px}
 @media(max-width:560px){.howto{flex-wrap:wrap}}
+.spec-ic{width:40px;height:40px;flex:none;object-fit:contain}
+.spec-ic.sm{width:30px;height:30px}
+.spec-ic.xs{width:22px;height:22px;vertical-align:middle;margin-right:6px}
+.refname{display:flex;align-items:center;gap:8px}
+.rcard .rsec{display:flex;align-items:center}
+@media(max-width:560px){.spec-ic{width:32px;height:32px}}
