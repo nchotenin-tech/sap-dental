@@ -1,0 +1,3 @@
+# คัดลอกเป็นไฟล์ .dev.vars เพื่อทดสอบในเครื่องด้วย npm run dev (ห้าม commit ไฟล์ .dev.vars)
+APPS_SCRIPT_URL=https://script.google.com/macros/s/XXXXXXXX/exec
+API_KEY=ใส่ค่าที่ได้จากฟังก์ชัน createApiKey

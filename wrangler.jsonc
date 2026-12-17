@@ -1,0 +1,15 @@
+{
+  // Cloudflare Worker: แบบประเมินตนเอง SAP ทันตกรรม จ.ชัยภูมิ
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sap-dental",
+  "main": "src/worker.js",
+  "compatibility_date": "2025-06-01",
+  "account_id": "298e9e342fb212791e9b59f75e5a9469",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS"
+  },
+  "observability": { "enabled": true },
+  // APPS_SCRIPT_URL และ API_KEY ตั้งเป็น secret ใน Cloudflare (ไม่เก็บในไฟล์นี้)
+  "keep_vars": true
+}

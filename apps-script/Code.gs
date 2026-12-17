@@ -1,0 +1,401 @@
+/**
+ * แบบประเมินตนเอง SAP ทันตกรรม จังหวัดชัยภูมิ
+ * Google Apps Script (ผูกกับ Google Sheet ฐานข้อมูล) ทำหน้าที่ API ให้เว็บบน Cloudflare Workers
+ *
+ * ชีตที่สคริปต์ใช้ (ห้ามเปลี่ยนชื่อชีตหรือลำดับคอลัมน์):
+ *   รพ, เกณฑ์, รายการงาน      = ข้อมูลตั้งต้น (แก้ไขได้)
+ *   ผลประเมิน, งานที่ทำไม่ได้, ประวัติบันทึก = สคริปต์เขียนให้อัตโนมัติ (ห้ามแก้ด้วยมือ)
+ */
+
+var SHEET = {
+  HOSP: 'รพ',
+  CRIT: 'เกณฑ์',
+  ITEMS: 'รายการงาน',
+  ASSESS: 'ผลประเมิน',
+  GAPS: 'งานที่ทำไม่ได้',
+  LOG: 'ประวัติบันทึก'
+};
+var APP_TITLE = 'แบบประเมินตนเอง SAP ทันตกรรม จ.ชัยภูมิ';
+var STATUS_DRAFT = 'ร่าง';
+var STATUS_DONE = 'ยืนยันแล้ว';
+var LEVELS = ['S', 'S+', 'A', 'A+', 'P', 'P+'];
+
+/* --------------------------------------------------------------------- API */
+/*
+ * หน้าเว็บอยู่บน Cloudflare Workers ส่วนสคริปต์นี้ทำหน้าที่เป็น API อ่าน/เขียน Google Sheet
+ * Worker เรียกด้วย POST {action, key, payload}
+ *   action = "init"  -> ข้อมูลตั้งต้นและผลที่บันทึกไว้
+ *   action = "save"  -> บันทึกผลประเมินของ 1 รพ.
+ * key ต้องตรงกับ Script property ชื่อ API_KEY (สร้างด้วยฟังก์ชัน createApiKey)
+ */
+
+function doPost(e) {
+  return json_(function () {
+    var body;
+    try { body = JSON.parse((e && e.postData && e.postData.contents) || '{}'); }
+    catch (err) { throw new Error('รูปแบบคำขอไม่ถูกต้อง'); }
+    checkKey_(body.key);
+    if (body.action === 'init') return getInitData();
+    if (body.action === 'save') return saveAssessment(body.payload || {});
+    throw new Error('ไม่รู้จักคำสั่ง ' + body.action);
+  });
+}
+
+/** เปิด URL ของสคริปต์ในเบราว์เซอร์จะเห็นข้อความนี้ (หน้าเว็บจริงอยู่บน Cloudflare) */
+function doGet() {
+  return ContentService.createTextOutput(JSON.stringify({
+    ok: true, service: APP_TITLE, note: 'API สำหรับ Cloudflare Worker ใช้งานผ่าน POST เท่านั้น'
+  })).setMimeType(ContentService.MimeType.JSON);
+}
+
+function json_(fn) {
+  var out;
+  try { out = { ok: true, data: fn() }; }
+  catch (err) { out = { ok: false, error: String(err && err.message ? err.message : err) }; }
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function checkKey_(key) {
+  var expected = PropertiesService.getScriptProperties().getProperty('API_KEY');
+  if (!expected) throw new Error('ยังไม่ได้ตั้งค่า API_KEY ใน Apps Script (รันฟังก์ชัน createApiKey ก่อน)');
+  if (String(key || '') !== expected) throw new Error('API key ไม่ถูกต้อง');
+}
+
+/** รันครั้งเดียวจากหน้า Apps Script: สร้าง API_KEY แล้วดูค่าใน "บันทึกการดำเนินการ" เพื่อนำไปใส่ใน Cloudflare */
+function createApiKey() {
+  var key = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+  PropertiesService.getScriptProperties().setProperty('API_KEY', key);
+  Logger.log('API_KEY = ' + key);
+  return key;
+}
+
+function onOpen() {
+  SpreadsheetApp.getUi()
+    .createMenu('SAP ทันตกรรม')
+    .addItem('ตรวจสอบโครงสร้างชีต', 'checkStructure')
+    .addToUi();
+}
+
+/* ------------------------------------------------------------- sheet helpers */
+
+/** Google Sheet ฐานข้อมูล: เปิดด้วย ID เสมอ สคริปต์จึงใช้ได้ทั้งแบบผูกกับชีตและแบบแยกไฟล์ */
+var SHEET_ID = '1CFwmAI1dmDTI7G3vL6EZQWBEqCAovBC4RamJf2DWKBA';
+
+function ss_() {
+  return SHEET_ID ? SpreadsheetApp.openById(SHEET_ID) : SpreadsheetApp.getActiveSpreadsheet();
+}
+
+function sheet_(name) {
+  var sh = ss_().getSheetByName(name);
+  if (!sh) throw new Error('ไม่พบชีต "' + name + '" กรุณาอย่าเปลี่ยนชื่อชีต');
+  return sh;
+}
+
+/** อ่านข้อมูลใต้แถวหัวตาราง (แถว 1) คืนเป็น array ของแถว */
+function rows_(name) {
+  var sh = sheet_(name);
+  var last = sh.getLastRow();
+  if (last < 2) return [];
+  return sh.getRange(2, 1, last - 1, sh.getLastColumn()).getValues()
+    .filter(function (r) { return String(r[0]).trim() !== ''; });
+}
+
+function str_(v) { return v === null || v === undefined ? '' : String(v).trim(); }
+
+function num_(v) {
+  if (v === '' || v === null || v === undefined) return null;
+  var n = Number(v);
+  return isNaN(n) ? null : Math.max(0, Math.floor(n));
+}
+
+function iso_(v) {
+  if (v instanceof Date) return v.toISOString();
+  return str_(v);
+}
+
+/* --------------------------------------------------------------- master data */
+
+function loadMaster_() {
+  var criteria = rows_(SHEET.CRIT).map(function (r) {
+    return {
+      level: str_(r[0]),
+      rank: Number(r[1]),
+      otherMin: Number(r[2]) || 0,
+      total: Number(r[3]) || 0,
+      post: Number(r[4]) || 0,
+      board: Number(r[5]) || 0
+    };
+  }).sort(function (a, b) { return a.rank - b.rank; });
+
+  var rankOf = {};
+  criteria.forEach(function (c) { rankOf[c.level] = c.rank; });
+
+  var items = rows_(SHEET.ITEMS)
+    .filter(function (r) { return r[7] === true || str_(r[7]).toUpperCase() === 'TRUE'; })
+    .map(function (r) {
+      var lv = str_(r[4]);
+      if (!(lv in rankOf)) throw new Error('รายการงาน ' + r[0] + ': ระดับ "' + lv + '" ไม่อยู่ในชีตเกณฑ์');
+      return {
+        id: str_(r[0]),
+        cat: Number(r[1]),
+        catName: str_(r[2]),
+        group: str_(r[3]),
+        lv: rankOf[lv],
+        text: str_(r[6])
+      };
+    });
+
+  var hospitals = rows_(SHEET.HOSP).map(function (r) {
+    var lv = str_(r[2]);
+    if (!(lv in rankOf)) throw new Error('รพ. ' + r[0] + ': ระดับเป้าหมาย "' + lv + '" ไม่อยู่ในชีตเกณฑ์');
+    return {
+      code: str_(r[0]),
+      name: str_(r[1]),
+      tgt: rankOf[lv],
+      pin: str_(r[4])
+    };
+  });
+
+  return { criteria: criteria, items: items, hospitals: hospitals };
+}
+
+/** ข้อมูลทั้งหมดสำหรับหน้าเว็บ (ไม่ส่ง PIN) */
+function getInitData() {
+  var m = loadMaster_();
+  var records = {};
+
+  rows_(SHEET.ASSESS).forEach(function (r) {
+    records[str_(r[0])] = {
+      status: str_(r[4]),
+      total: num_(r[14]), post: num_(r[15]), board: num_(r[16]),
+      assessor: str_(r[18]), position: str_(r[19]), phone: str_(r[20]),
+      updatedAt: iso_(r[21]),
+      ticks: []
+    };
+  });
+  rows_(SHEET.GAPS).forEach(function (r) {
+    var rec = records[str_(r[0])];
+    if (rec) rec.ticks.push(str_(r[3]));
+  });
+
+  return {
+    title: APP_TITLE,
+    criteria: m.criteria,
+    items: m.items,
+    hospitals: m.hospitals.map(function (h) {
+      return { code: h.code, name: h.name, tgt: h.tgt, hasPin: h.pin !== '' };
+    }),
+    records: records,
+    loadedAt: new Date().toISOString()
+  };
+}
+
+/* ------------------------------------------------------------------- saving */
+
+/**
+ * บันทึกผลประเมินของ 1 รพ.
+ * p = {code, pin, status:'ร่าง'|'ยืนยันแล้ว', ticks:[item_id], total, post, board, assessor, position, phone}
+ */
+function saveAssessment(p) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    var m = loadMaster_();
+    var code = str_(p && p.code);
+    var h = m.hospitals.filter(function (x) { return x.code === code; })[0];
+    if (!h) throw new Error('ไม่พบรหัสโรงพยาบาล ' + code);
+    if (h.pin !== '' && str_(p.pin) !== h.pin) throw new Error('รหัส PIN ของ ' + h.name + ' ไม่ถูกต้อง');
+
+    var status = p.status === STATUS_DONE ? STATUS_DONE : STATUS_DRAFT;
+    var dent = { total: num_(p.total), post: num_(p.post), board: num_(p.board) };
+    if (status === STATUS_DONE) {
+      if (dent.total === null || dent.post === null || dent.board === null)
+        throw new Error('กรุณากรอกจำนวนทันตแพทย์ให้ครบทั้ง 3 ช่องก่อนยืนยัน (ไม่มีให้ใส่ 0)');
+      if (!str_(p.assessor)) throw new Error('กรุณากรอกชื่อผู้ประเมินก่อนยืนยัน');
+    }
+
+    // รับเฉพาะ item ที่มีอยู่จริงและอยู่ในขอบเขตระดับเป้าหมาย
+    var byId = {};
+    m.items.forEach(function (it) { byId[it.id] = it; });
+    var ticks = {};
+    (p.ticks || []).forEach(function (id) {
+      var it = byId[str_(id)];
+      if (it && it.lv <= h.tgt) ticks[it.id] = true;
+    });
+
+    var res = sapEvaluate(h.tgt, ticks, dent, m.items, m.criteria);
+    var now = new Date();
+    var levelName = LEVELS[h.tgt] || m.criteria[h.tgt].level;
+    var achieved = res.achieved < 0 ? 'ต่ำกว่าเกณฑ์ S' : m.criteria[res.achieved].level;
+    var resultText = res.pass ? 'ผ่าน' : 'ไม่ผ่าน';
+
+    var mustList = res.blocking.map(function (id) {
+      var it = byId[id];
+      return '[' + it.catName + ' ' + m.criteria[it.lv].level + '] ' + it.text;
+    });
+    if (!res.dentPass) mustList.push('[ทันตแพทย์] ' + res.dentGap.join(', '));
+    if (!res.otherPass) mustList.push('[งานเฉพาะทางอื่น] ต้องทำได้ครบเพิ่มอีก ' + res.shortfall + ' สาขา');
+
+    // ---- ผลประเมิน: 1 แถวต่อ รพ. (upsert)
+    var shA = sheet_(SHEET.ASSESS);
+    var aRows = shA.getLastRow() > 1 ? shA.getRange(2, 1, shA.getLastRow() - 1, 24).getValues() : [];
+    var idx = -1;
+    for (var i = 0; i < aRows.length; i++) if (str_(aRows[i][0]) === code) { idx = i; break; }
+    var prev = idx >= 0 ? aRows[idx] : null;
+    var firstConfirmed = prev && prev[22] ? prev[22] : '';
+    if (status === STATUS_DONE && !firstConfirmed) firstConfirmed = now;
+    var count = prev ? (Number(prev[23]) || 0) + 1 : 1;
+
+    var aRow = [
+      code, h.name, levelName, h.tgt, status, resultText, achieved,
+      res.blocking.length + res.optional.length,
+      res.blocking.length,
+      res.basePass ? 'ผ่าน' : 'ไม่ผ่าน',
+      res.mainCapable, res.otherSat, res.otherMin,
+      res.dentPass ? 'ผ่าน' : 'ไม่ผ่าน',
+      dent.total === null ? '' : dent.total,
+      dent.post === null ? '' : dent.post,
+      dent.board === null ? '' : dent.board,
+      mustList.join('\n'),
+      str_(p.assessor), str_(p.position), str_(p.phone),
+      now, firstConfirmed, count
+    ];
+    var aAt = idx >= 0 ? idx + 2 : Math.max(shA.getLastRow(), 1) + 1;
+    shA.getRange(aAt, 1).setNumberFormat('@');           // hcode เป็นข้อความเสมอ
+    shA.getRange(aAt, 22, 1, 2).setNumberFormat('dd/mm/yyyy hh:mm');
+    shA.getRange(aAt, 1, 1, aRow.length).setValues([aRow]);
+
+    // ---- งานที่ทำไม่ได้: ลบของ รพ. นี้ทั้งหมด แล้วเขียนชุดใหม่
+    var shG = sheet_(SHEET.GAPS);
+    var GW = 12;
+    var gLast = shG.getLastRow();
+    var keep = gLast > 1 ? shG.getRange(2, 1, gLast - 1, GW).getValues()
+      .filter(function (r) { return str_(r[0]) !== '' && str_(r[0]) !== code; }) : [];
+    var blockSet = {};
+    res.blocking.forEach(function (id) { blockSet[id] = true; });
+    var add = m.items.filter(function (it) { return ticks[it.id]; }).map(function (it) {
+      return [code, h.name, levelName, it.id, it.cat, it.catName, it.group,
+        m.criteria[it.lv].level, it.text,
+        blockSet[it.id] ? 'ต้องพัฒนา' : 'ไม่กระทบเกณฑ์', status, now];
+    });
+    var all = keep.concat(add);
+    if (gLast > 1) shG.getRange(2, 1, gLast - 1, GW).clearContent();
+    if (all.length) {
+      shG.getRange(2, 1, all.length, 1).setNumberFormat('@');
+      shG.getRange(2, 12, all.length, 1).setNumberFormat('dd/mm/yyyy hh:mm');
+      shG.getRange(2, 1, all.length, GW).setValues(all);
+    }
+
+    // ---- ประวัติบันทึก (ต่อท้ายเสมอ)
+    var shL = sheet_(SHEET.LOG);
+    var lAt = Math.max(shL.getLastRow(), 1) + 1;
+    shL.getRange(lAt, 1).setNumberFormat('dd/mm/yyyy hh:mm');
+    shL.getRange(lAt, 2).setNumberFormat('@');
+    shL.getRange(lAt, 1, 1, 9).setValues([[
+      now, code, h.name, status === STATUS_DONE ? 'ยืนยัน' : 'บันทึกร่าง',
+      str_(p.assessor), resultText, achieved,
+      Object.keys(ticks).join(', '),
+      [dent.total, dent.post, dent.board].map(function (v) { return v === null ? '-' : v; }).join(' / ')
+    ]]);
+
+    return { ok: true, status: status, savedAt: now.toISOString(), result: resultText, achieved: achieved };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* -------------------------------------------------------------- evaluation */
+
+/**
+ * ประเมินผลตามเกณฑ์ SAP ต้องเหมือนกับ public/js/sap-evaluate.js ทุกตัวอักษร (npm test ตรวจให้) และห้ามเรียกฟังก์ชันภายนอก
+ * ti       : rank ระดับเป้าหมาย (0=S … 5=P+)
+ * ticks    : {item_id: true} งานที่ทำไม่ได้
+ * dent     : {total, post, board}
+ * items    : [{id, cat, catName, group, lv, text}]
+ * criteria : [{level, rank, otherMin, total, post, board}] เรียงตาม rank
+ */
+function sapEvaluate(ti, ticks, dent, items, criteria) {
+  var kind = function (g) {
+    if (g === 'ปฐมภูมิ') return 'base';
+    if (g === 'สาขาหลัก') return 'main';
+    return 'other';
+  };
+  var cats = {}, order = [];
+  items.forEach(function (it) {
+    if (!cats[it.cat]) { cats[it.cat] = { cat: it.cat, name: it.catName, kind: kind(it.group), items: [] }; order.push(it.cat); }
+    cats[it.cat].items.push(it);
+  });
+  order.sort(function (a, b) { return a - b; });
+  var list = order.map(function (c) { return cats[c]; });
+  var tickedUpTo = function (c, li) {
+    return c.items.filter(function (it) { return it.lv <= li && ticks[it.id]; }).map(function (it) { return it.id; });
+  };
+  var d = { total: Number(dent.total) || 0, post: Number(dent.post) || 0, board: Number(dent.board) || 0 };
+  var dentOk = function (li) {
+    var c = criteria[li];
+    return d.total >= c.total && d.post >= c.post && d.board >= c.board;
+  };
+  var check = function (li) {
+    var base = true, mainCap = 0, mainN = 0, otherSat = 0;
+    list.forEach(function (c) {
+      var cap = tickedUpTo(c, li).length === 0;
+      if (c.kind === 'base') { if (!cap) base = false; }
+      else if (c.kind === 'main') { mainN++; if (cap) mainCap++; }
+      else if (cap) otherSat++;
+    });
+    var otherN = list.filter(function (c) { return c.kind === 'other'; }).length;
+    var otherMin = Math.min(criteria[li].otherMin, otherN);
+    return { base: base, mainCap: mainCap, mainN: mainN, otherSat: otherSat, otherMin: otherMin,
+      pass: base && mainCap === mainN && otherSat >= otherMin && dentOk(li) };
+  };
+
+  var t = check(ti);
+  var otherPass = t.otherSat >= t.otherMin;
+  var perCat = {}, blocking = [], optional = [], candidates = [];
+  list.forEach(function (c) {
+    var tk = tickedUpTo(c, ti);
+    var shown = c.items.filter(function (it) { return it.lv <= ti; }).length;
+    perCat[c.cat] = { name: c.name, kind: c.kind, shown: shown, ticked: tk, capable: tk.length === 0 };
+    if (c.kind === 'other' && otherPass) optional = optional.concat(tk);
+    else blocking = blocking.concat(tk);
+    if (c.kind === 'other' && !otherPass && tk.length) candidates.push({ cat: c.cat, name: c.name, ticked: tk });
+  });
+  candidates.sort(function (a, b) { return a.ticked.length - b.ticked.length; });
+
+  var cr = criteria[ti], dentGap = [];
+  if (d.total < cr.total) dentGap.push('ทันตแพทย์รวม ' + d.total + '/' + cr.total + ' คน');
+  if (d.post < cr.post) dentGap.push('หลังปริญญา ' + d.post + '/' + cr.post + ' คน');
+  if (d.board < cr.board) dentGap.push('board ' + d.board + '/' + cr.board + ' สาขา');
+
+  var achieved = -1;
+  for (var li = 0; li <= ti; li++) if (check(li).pass) achieved = li;
+
+  return {
+    pass: t.pass, achieved: achieved,
+    basePass: t.base, mainCapable: t.mainCap, mainTotal: t.mainN,
+    otherSat: t.otherSat, otherMin: t.otherMin, otherPass: otherPass,
+    shortfall: Math.max(0, t.otherMin - t.otherSat),
+    dentPass: dentOk(ti), dentGap: dentGap,
+    blocking: blocking, optional: optional, candidates: candidates, perCat: perCat
+  };
+}
+
+/* ------------------------------------------------------------- maintenance */
+
+/** เมนู: ตรวจว่าชีตและข้อมูลตั้งต้นครบ */
+function checkStructure() {
+  var msgs = [];
+  [SHEET.HOSP, SHEET.CRIT, SHEET.ITEMS, SHEET.ASSESS, SHEET.GAPS, SHEET.LOG].forEach(function (n) {
+    if (!ss_().getSheetByName(n)) msgs.push('ไม่พบชีต: ' + n);
+  });
+  if (!msgs.length) {
+    try {
+      var m = loadMaster_();
+      msgs.push('โครงสร้างถูกต้อง');
+      msgs.push('โรงพยาบาล ' + m.hospitals.length + ' แห่ง');
+      msgs.push('รายการงานที่ใช้งาน ' + m.items.length + ' งาน');
+      msgs.push('ระดับในชีตเกณฑ์ ' + m.criteria.length + ' ระดับ');
+    } catch (e) { msgs.push('ข้อผิดพลาด: ' + e.message); }
+  }
+  SpreadsheetApp.getUi().alert(msgs.join('\n'));
+}
