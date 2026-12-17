@@ -116,7 +116,10 @@ function iso_(v) {
 /* --------------------------------------------------------------- master data */
 
 function loadMaster_() {
-  var criteria = rows_(SHEET.CRIT).map(function (r) {
+  // อ่านเฉพาะแถวที่มีทั้ง ระดับ และ rank เป็นตัวเลข (แถวหมายเหตุใต้ตารางจะถูกข้าม)
+  var criteria = rows_(SHEET.CRIT).filter(function (r) {
+    return str_(r[0]) !== '' && str_(r[1]) !== '' && isFinite(Number(r[1]));
+  }).map(function (r) {
     return {
       level: str_(r[0]),
       rank: Number(r[1]),
@@ -126,6 +129,9 @@ function loadMaster_() {
       board: Number(r[5]) || 0
     };
   }).sort(function (a, b) { return a.rank - b.rank; });
+  criteria.forEach(function (c, i) {
+    if (c.rank !== i) throw new Error('ชีตเกณฑ์: rank ต้องเรียง 0, 1, 2, … ไม่ซ้ำกัน (พบ ' + c.level + ' = ' + c.rank + ')');
+  });
 
   var rankOf = {};
   criteria.forEach(function (c) { rankOf[c.level] = c.rank; });

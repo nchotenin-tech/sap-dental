@@ -42,7 +42,7 @@ export function createAppsScript({ apiKey = 'test-key', pins = {} } = {}) {
   const crit = [['S', 0, 7, 2, 0, 0], ['S+', 1, 7, 0, 2, 0], ['A', 2, 2, 0, 4, 0], ['A+', 3, 4, 0, 6, 2], ['P', 4, 4, 0, 8, 4], ['P+', 5, 4, 0, 10, 6]];
   const sheets = {
     'รพ': new Sheet([['hcode'], ...master.hospitals.map(h => [h.code, h.name, h.tgt, LV.indexOf(h.tgt), pins[h.code] || '', '', ''])]),
-    'เกณฑ์': new Sheet([['ระดับ'], ...crit]),
+    'เกณฑ์': new Sheet([['ระดับ'], ...crit, [], ['ที่มา: FINAL_SAP dent'], ['ทันตแพทย์: นับรวม part-time'], ['ระดับ S และ S+ ใส่ 7']]), // แถวหมายเหตุเหมือนชีตจริง
     'รายการงาน': new Sheet([['item_id'], ...master.items.map(i => [i.id, i.cat, i.catName, i.group, i.lv, LV.indexOf(i.lv), i.text, true])]),
     'ผลประเมิน': new Sheet([new Array(24).fill('h')]),
     'งานที่ทำไม่ได้': new Sheet([new Array(12).fill('h')]),

@@ -13,6 +13,7 @@ test('init ต้องใช้ API key ที่ถูกต้อง', () => 
   assert.equal(r.data.hospitals.length, 16);
   assert.equal(r.data.items.length, 110);
   assert.equal(r.data.criteria.length, 6);
+  assert.deepEqual(r.data.criteria.map(c => c.level), ['S', 'S+', 'A', 'A+', 'P', 'P+']);
 });
 
 test('ยังไม่ได้สร้าง API_KEY ใน Apps Script ต้องแจ้งชัดเจน', () => {
