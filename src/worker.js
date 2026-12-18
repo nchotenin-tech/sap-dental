@@ -1,90 +1,145 @@
 /**
- * Cloudflare Worker: แบบประเมินตนเอง SAP ทันตกรรม จ.ชัยภูมิ
+ * Cloudflare Worker: แบบประเมินตนเอง SAP ทันตกรรม เขตสุขภาพที่ 9
  *
- *   /              หน้าเว็บ (ไฟล์ใน public/ เสิร์ฟผ่าน Workers Static Assets)
- *   GET  /api/init  ข้อมูลตั้งต้น + ผลที่บันทึกไว้
- *   POST /api/save  บันทึกผลประเมินของ 1 รพ.
+ *   /                 หน้าเว็บ (ไฟล์ใน public/ เสิร์ฟผ่าน Workers Static Assets)
+ *   POST /api/login   ตรวจชื่อผู้ใช้/รหัสผ่านกับ Auth API แล้วออก session cookie
+ *   POST /api/logout  ลบ session cookie
+ *   GET  /api/me      ผู้ใช้ที่ login อยู่
+ *   GET  /api/init    ข้อมูลตั้งต้น + ผลที่บันทึกไว้ (เฉพาะ รพ. ที่ผู้ใช้มีสิทธิ์เห็น)
+ *   POST /api/save    บันทึกผลประเมิน (เฉพาะผู้ใช้ประเภท รพ. และเฉพาะ รพ. ของตัวเอง)
  *
- * Worker ส่งต่อคำขอไปยัง Google Apps Script (ผูกกับ Google Sheet ฐานข้อมูล)
- * พร้อม API key ที่เก็บเป็น secret ฝั่ง Cloudflare หน้าเว็บจึงไม่เห็น key และไม่ต้องรู้ URL ของ Apps Script
- *
- * ต้องตั้งค่า secret 2 ตัวใน Cloudflare:
- *   APPS_SCRIPT_URL  URL เว็บแอปของ Apps Script (ลงท้าย /exec)
- *   API_KEY          ค่าเดียวกับ Script property API_KEY ใน Apps Script
+ * Secret ที่ต้องตั้งใน Cloudflare
+ *   APPS_SCRIPT_URL  URL เว็บแอป Apps Script ของชีต SAP (ลงท้าย /exec)
+ *   API_KEY          Script property API_KEY ของ Apps Script ชีต SAP
+ *   AUTH_URL         URL เว็บแอป Auth API ของไฟล์ทะเบียนผู้ใช้ (ลงท้าย /exec)
+ *   AUTH_API_KEY     Script property API_KEY ของ Auth API
+ *   SESSION_SECRET   ข้อความสุ่มยาว ๆ สำหรับลงลายเซ็น session (ตั้งเองครั้งเดียว)
  */
 
-const MAX_BODY_BYTES = 64 * 1024;
-const STATUSES = ['ร่าง', 'ยืนยันแล้ว'];
+import { APP_ID, COOKIE, SESSION_SECONDS, MAX_BODY_BYTES, TYPES, enc, sign, verify, validatePayload } from './lib.js';
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname.startsWith('/api/')) return handleApi(request, env, url);
+    if (url.pathname.startsWith('/api/')) {
+      try { return await handleApi(request, env, url); }
+      catch (e) { return json({ ok: false, error: 'เกิดข้อผิดพลาดในระบบ ลองใหม่อีกครั้ง' }, 500); }
+    }
     return env.ASSETS.fetch(request);
   }
 };
 
 async function handleApi(request, env, url) {
-  if (!env.APPS_SCRIPT_URL || !env.API_KEY) {
-    return json({ ok: false, error: 'ระบบยังไม่ได้ตั้งค่า APPS_SCRIPT_URL และ API_KEY ใน Cloudflare' }, 500);
+  const missing = ['APPS_SCRIPT_URL', 'API_KEY', 'AUTH_URL', 'AUTH_API_KEY', 'SESSION_SECRET'].filter(k => !env[k]);
+  if (missing.length) return json({ ok: false, error: 'ระบบยังไม่ได้ตั้งค่า ' + missing.join(', ') + ' ใน Cloudflare' }, 500);
+
+  // กันการส่งฟอร์มข้ามเว็บ: POST ต้องมาจากโดเมนเดียวกัน
+  if (request.method === 'POST') {
+    const origin = request.headers.get('Origin');
+    if (origin && new URL(origin).host !== url.host) return json({ ok: false, error: 'คำขอไม่ได้มาจากหน้าเว็บของระบบ' }, 403);
   }
 
-  let action, payload;
-  if (url.pathname === '/api/init' && request.method === 'GET') {
-    action = 'init';
-  } else if (url.pathname === '/api/save' && request.method === 'POST') {
-    const text = await request.text();
-    if (new TextEncoder().encode(text).length > MAX_BODY_BYTES) return json({ ok: false, error: 'ข้อมูลที่ส่งมามีขนาดใหญ่เกินไป' }, 413);
-    try { payload = JSON.parse(text); } catch { return json({ ok: false, error: 'รูปแบบข้อมูลไม่ถูกต้อง' }, 400); }
+  const path = url.pathname;
+  if (path === '/api/login' && request.method === 'POST') return login(request, env);
+  if (path === '/api/logout' && request.method === 'POST') return json({ ok: true, data: {} }, 200, clearCookie());
+
+  const user = await readSession(request, env);
+  if (path === '/api/me' && request.method === 'GET') {
+    return user ? json({ ok: true, data: { user: publicUser(user) } }) : json({ ok: false, error: 'กรุณาเข้าสู่ระบบ' }, 401);
+  }
+  if (path !== '/api/init' && path !== '/api/save') return json({ ok: false, error: 'ไม่พบ API นี้' }, 404);
+  if (!user) return json({ ok: false, error: 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่' }, 401, clearCookie());
+
+  const auth = { username: user.u, type: user.t, hcode: user.h, province: user.p };
+  if (path === '/api/init' && request.method === 'GET') {
+    return relay(await callScript(env.APPS_SCRIPT_URL, { action: 'init', key: env.API_KEY, auth }));
+  }
+  if (path === '/api/save' && request.method === 'POST') {
+    const parsed = await readJson(request);
+    if (parsed.error) return parsed.error;
+    const payload = parsed.value;
     const problem = validatePayload(payload);
     if (problem) return json({ ok: false, error: problem }, 400);
-    action = 'save';
-  } else {
-    return json({ ok: false, error: 'ไม่พบ API นี้' }, 404);
+    if (user.t !== 'รพ.') return json({ ok: false, error: 'บัญชีผู้ดูแลดูผลได้อย่างเดียว บันทึกแทน รพ. ไม่ได้' }, 403);
+    if (payload.code !== user.h) return json({ ok: false, error: 'บันทึกได้เฉพาะผลประเมินของ รพ. ตัวเอง' }, 403);
+    return relay(await callScript(env.APPS_SCRIPT_URL, { action: 'save', key: env.API_KEY, auth, payload }));
   }
+  return json({ ok: false, error: 'ไม่พบ API นี้' }, 404);
+}
 
-  let upstream;
+async function login(request, env) {
+  const parsed = await readJson(request);
+  if (parsed.error) return parsed.error;
+  const { username, password } = parsed.value || {};
+  if (typeof username !== 'string' || typeof password !== 'string' || !username.trim() || !password)
+    return json({ ok: false, error: 'กรอกชื่อผู้ใช้และรหัสผ่าน' }, 400);
+  if (username.length > 64 || password.length > 128) return json({ ok: false, error: 'ชื่อผู้ใช้หรือรหัสผ่านยาวเกินไป' }, 400);
+
+  const r = await callScript(env.AUTH_URL, { action: 'login', key: env.AUTH_API_KEY, app: APP_ID, username: username.trim(), password });
+  if (r.status) return relay(r);                       // ติดต่อ Auth API ไม่ได้
+  if (!r.data.ok) return json({ ok: false, error: r.data.error || 'เข้าสู่ระบบไม่สำเร็จ' }, 401);
+  const u = r.data.data && r.data.data.user;
+  if (!u || !TYPES.includes(u.type) || (u.type === 'รพ.' && !u.hcode) || (u.type === 'จังหวัด' && !u.province))
+    return json({ ok: false, error: 'ข้อมูลบัญชีไม่ครบ (ประเภท รหัส รพ. หรือจังหวัด) กรุณาติดต่อผู้ดูแลระบบ' }, 403);
+
+  const session = {
+    u: String(u.username), n: String(u.name || u.username), t: u.type, h: String(u.hcode || ''), p: String(u.province || ''),
+    d: !!u.defaultPassword, exp: Math.floor(Date.now() / 1000) + SESSION_SECONDS
+  };
+  const token = await sign(session, env.SESSION_SECRET);
+  return json({ ok: true, data: { user: publicUser(session) } }, 200,
+    `${COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${SESSION_SECONDS}`);
+}
+
+function publicUser(s) {
+  return { username: s.u, name: s.n, type: s.t, hcode: s.h, province: s.p, defaultPassword: !!s.d };
+}
+
+
+async function readSession(request, env) {
+  const cookie = request.headers.get('Cookie') || '';
+  const m = cookie.match(new RegExp('(?:^|;\\s*)' + COOKIE + '=([^;]+)'));
+  return m ? verify(m[1], env.SESSION_SECRET) : null;
+}
+
+function clearCookie() {
+  return `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`;
+}
+
+/* ------------------------------------------------------------- Apps Script */
+
+/** เรียก Apps Script: คืน {data} เมื่อได้ JSON หรือ {status, data:{ok:false,error}} เมื่อติดต่อไม่ได้ */
+async function callScript(scriptUrl, body) {
+  let res;
   try {
     // Apps Script ตอบ POST ด้วย redirect 302 ไปยัง googleusercontent.com แล้วจึงได้ JSON
-    upstream = await fetch(env.APPS_SCRIPT_URL, {
-      method: 'POST',
-      headers: { 'content-type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action, key: env.API_KEY, payload }),
-      redirect: 'follow'
+    res = await fetch(scriptUrl, {
+      method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(body), redirect: 'follow'
     });
   } catch {
-    return json({ ok: false, error: 'ติดต่อ Google Apps Script ไม่ได้ ลองใหม่อีกครั้ง' }, 502);
+    return { status: 502, data: { ok: false, error: 'ติดต่อ Google Apps Script ไม่ได้ ลองใหม่อีกครั้ง' } };
   }
-
-  const body = await upstream.text();
-  let data;
-  try { data = JSON.parse(body); } catch {
-    return json({ ok: false, error: 'Apps Script ตอบกลับไม่ใช่ JSON: ตรวจสอบว่า APPS_SCRIPT_URL ลงท้าย /exec และ Deploy แบบ "ทุกคน"' }, 502);
+  const text = await res.text();
+  try { return { data: JSON.parse(text) }; } catch {
+    return { status: 502, data: { ok: false, error: 'Apps Script ตอบกลับไม่ใช่ JSON: ตรวจสอบว่า URL ลงท้าย /exec และ Deploy แบบ "ทุกคน" เป็นเวอร์ชันล่าสุด' } };
   }
-  return json(data, data.ok ? 200 : 422);
 }
 
-/** ตรวจรูปแบบข้อมูลก่อนส่งต่อ (Apps Script ตรวจเกณฑ์ PIN และความถูกต้องของงานซ้ำอีกชั้น) */
-export function validatePayload(p) {
-  if (!p || typeof p !== 'object' || Array.isArray(p)) return 'ไม่มีข้อมูลผลประเมิน';
-  if (typeof p.code !== 'string' || !/^\w{1,12}$/.test(p.code)) return 'รหัสโรงพยาบาลไม่ถูกต้อง';
-  if (!STATUSES.includes(p.status)) return 'สถานะต้องเป็น ร่าง หรือ ยืนยันแล้ว';
-  if (!Array.isArray(p.ticks) || p.ticks.length > 300) return 'รายการงานไม่ถูกต้อง';
-  if (p.ticks.some(t => typeof t !== 'string' || t.length > 40)) return 'รหัสงานไม่ถูกต้อง';
-  for (const f of ['total', 'post', 'board']) {
-    const v = p[f];
-    if (v !== null && v !== undefined && !(Number.isInteger(v) && v >= 0 && v <= 999)) return 'จำนวนทันตแพทย์ต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป';
-  }
-  for (const f of ['assessor', 'position', 'phone', 'pin']) {
-    const v = p[f];
-    if (v !== null && v !== undefined && (typeof v !== 'string' || v.length > 200)) return 'ข้อมูลผู้ประเมินยาวเกินไป';
-  }
-  return '';
+function relay(r) {
+  if (r.status) return json(r.data, r.status);
+  return json(r.data, r.data.ok ? 200 : 422);
 }
 
-function json(obj, status = 200) {
-  return new Response(JSON.stringify(obj), {
-    status,
-    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
-  });
+async function readJson(request) {
+  const text = await request.text();
+  if (enc.encode(text).length > MAX_BODY_BYTES) return { error: json({ ok: false, error: 'ข้อมูลที่ส่งมามีขนาดใหญ่เกินไป' }, 413) };
+  try { return { value: JSON.parse(text) }; } catch { return { error: json({ ok: false, error: 'รูปแบบข้อมูลไม่ถูกต้อง' }, 400) }; }
+}
+
+
+function json(obj, status = 200, setCookie) {
+  const headers = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
+  if (setCookie) headers['set-cookie'] = setCookie;
+  return new Response(JSON.stringify(obj), { status, headers });
 }

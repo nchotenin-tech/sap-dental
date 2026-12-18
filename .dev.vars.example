@@ -1,3 +1,6 @@
 # คัดลอกเป็นไฟล์ .dev.vars เพื่อทดสอบในเครื่องด้วย npm run dev (ห้าม commit ไฟล์ .dev.vars)
 APPS_SCRIPT_URL=https://script.google.com/macros/s/XXXXXXXX/exec
-API_KEY=ใส่ค่าที่ได้จากฟังก์ชัน createApiKey
+API_KEY=ใส่ค่าที่ได้จากฟังก์ชัน createApiKey ของ SAP API
+AUTH_URL=https://script.google.com/macros/s/YYYYYYYY/exec
+AUTH_API_KEY=ใส่ค่าที่ได้จากฟังก์ชัน createApiKey ของ Auth API
+SESSION_SECRET=ข้อความสุ่มยาว 32 ตัวขึ้นไป

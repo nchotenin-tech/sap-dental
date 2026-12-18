@@ -1,5 +1,5 @@
 {
-  // Cloudflare Worker: แบบประเมินตนเอง SAP ทันตกรรม จ.ชัยภูมิ
+  // Cloudflare Worker: แบบประเมินตนเอง SAP ทันตกรรม เขตสุขภาพที่ 9
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "sap-dental",
   "main": "src/worker.js",
@@ -10,6 +10,6 @@
     "binding": "ASSETS"
   },
   "observability": { "enabled": true },
-  // APPS_SCRIPT_URL และ API_KEY ตั้งเป็น secret ใน Cloudflare (ไม่เก็บในไฟล์นี้)
+  // Secret 5 ตัว (APPS_SCRIPT_URL, API_KEY, AUTH_URL, AUTH_API_KEY, SESSION_SECRET) ตั้งใน Cloudflare ไม่เก็บในไฟล์นี้
   "keep_vars": true
 }

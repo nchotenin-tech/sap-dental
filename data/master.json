@@ -885,82 +885,632 @@
   {
    "code": "10702",
    "name": "รพ.ชัยภูมิ",
+   "province": "ชัยภูมิ",
+   "hosLevel": "A",
    "tgt": "P+"
   },
   {
    "code": "10978",
    "name": "รพ.ภูเขียวเฉลิมพระเกียรติ",
+   "province": "ชัยภูมิ",
+   "hosLevel": "M1",
    "tgt": "A+"
-  },
-  {
-   "code": "10970",
-   "name": "รพ.บ้านเขว้า",
-   "tgt": "S"
-  },
-  {
-   "code": "10971",
-   "name": "รพ.คอนสวรรค์",
-   "tgt": "S"
-  },
-  {
-   "code": "10972",
-   "name": "รพ.เกษตรสมบูรณ์",
-   "tgt": "S"
-  },
-  {
-   "code": "10975",
-   "name": "รพ.บำเหน็จณรงค์",
-   "tgt": "S"
-  },
-  {
-   "code": "10976",
-   "name": "รพ.หนองบัวระเหว",
-   "tgt": "S"
-  },
-  {
-   "code": "10977",
-   "name": "รพ.เทพสถิต",
-   "tgt": "S"
-  },
-  {
-   "code": "10979",
-   "name": "รพ.บ้านแท่น",
-   "tgt": "S"
-  },
-  {
-   "code": "10981",
-   "name": "รพ.คอนสาร",
-   "tgt": "S"
-  },
-  {
-   "code": "10982",
-   "name": "รพ.ภักดีชุมพล",
-   "tgt": "S"
-  },
-  {
-   "code": "10983",
-   "name": "รพ.เนินสง่า",
-   "tgt": "S"
-  },
-  {
-   "code": "4007",
-   "name": "รพ.ซับใหญ่",
-   "tgt": "S"
   },
   {
    "code": "10973",
    "name": "รพ.หนองบัวแดง",
+   "province": "ชัยภูมิ",
+   "hosLevel": "M2",
    "tgt": "S+"
   },
   {
    "code": "10974",
    "name": "รพ.จัตุรัส",
+   "province": "ชัยภูมิ",
+   "hosLevel": "M2",
    "tgt": "S+"
   },
   {
    "code": "10980",
    "name": "รพ.แก้งคร้อ",
+   "province": "ชัยภูมิ",
+   "hosLevel": "M2",
    "tgt": "S+"
+  },
+  {
+   "code": "10975",
+   "name": "รพ.บำเหน็จณรงค์",
+   "province": "ชัยภูมิ",
+   "hosLevel": "F1",
+   "tgt": "S"
+  },
+  {
+   "code": "10970",
+   "name": "รพ.บ้านเขว้า",
+   "province": "ชัยภูมิ",
+   "hosLevel": "F2",
+   "tgt": "S"
+  },
+  {
+   "code": "10971",
+   "name": "รพ.คอนสวรรค์",
+   "province": "ชัยภูมิ",
+   "hosLevel": "F2",
+   "tgt": "S"
+  },
+  {
+   "code": "10972",
+   "name": "รพ.เกษตรสมบูรณ์",
+   "province": "ชัยภูมิ",
+   "hosLevel": "F2",
+   "tgt": "S"
+  },
+  {
+   "code": "10976",
+   "name": "รพ.หนองบัวระเหว",
+   "province": "ชัยภูมิ",
+   "hosLevel": "F2",
+   "tgt": "S"
+  },
+  {
+   "code": "10977",
+   "name": "รพ.เทพสถิต",
+   "province": "ชัยภูมิ",
+   "hosLevel": "F2",
+   "tgt": "S"
+  },
+  {
+   "code": "10979",
+   "name": "รพ.บ้านแท่น",
+   "province": "ชัยภูมิ",
+   "hosLevel": "F2",
+   "tgt": "S"
+  },
+  {
+   "code": "10981",
+   "name": "รพ.คอนสาร",
+   "province": "ชัยภูมิ",
+   "hosLevel": "F2",
+   "tgt": "S"
+  },
+  {
+   "code": "10982",
+   "name": "รพ.ภักดีชุมพล",
+   "province": "ชัยภูมิ",
+   "hosLevel": "F2",
+   "tgt": "S"
+  },
+  {
+   "code": "10983",
+   "name": "รพ.เนินสง่า",
+   "province": "ชัยภูมิ",
+   "hosLevel": "F2",
+   "tgt": "S"
+  },
+  {
+   "code": "4007",
+   "name": "รพ.ซับใหญ่",
+   "province": "ชัยภูมิ",
+   "hosLevel": "F3",
+   "tgt": "S"
+  },
+  {
+   "code": "10666",
+   "name": "รพ.มหาราชนครราชสีมา",
+   "province": "นครราชสีมา",
+   "hosLevel": "A",
+   "tgt": "P+"
+  },
+  {
+   "code": "10890",
+   "name": "รพ.ปากช่องนานา",
+   "province": "นครราชสีมา",
+   "hosLevel": "S",
+   "tgt": "A+"
+  },
+  {
+   "code": "10884",
+   "name": "รพ.พิมาย",
+   "province": "นครราชสีมา",
+   "hosLevel": "M1",
+   "tgt": "A+"
+  },
+  {
+   "code": "23839",
+   "name": "รพ.เทพรัตน์นครราชสีมา",
+   "province": "นครราชสีมา",
+   "hosLevel": "M1",
+   "tgt": "A+"
+  },
+  {
+   "code": "10871",
+   "name": "รพ.ครบุรี",
+   "province": "นครราชสีมา",
+   "hosLevel": "M2",
+   "tgt": "S+"
+  },
+  {
+   "code": "10876",
+   "name": "รพ.โชคชัย",
+   "province": "นครราชสีมา",
+   "hosLevel": "M2",
+   "tgt": "S+"
+  },
+  {
+   "code": "10877",
+   "name": "รพ.หลวงพ่อคูณ",
+   "province": "นครราชสีมา",
+   "hosLevel": "M2",
+   "tgt": "S+"
+  },
+  {
+   "code": "10879",
+   "name": "รพ.โนนสูง",
+   "province": "นครราชสีมา",
+   "hosLevel": "M2",
+   "tgt": "S+"
+  },
+  {
+   "code": "10881",
+   "name": "รพ.บัวใหญ่",
+   "province": "นครราชสีมา",
+   "hosLevel": "M2",
+   "tgt": "A"
+  },
+  {
+   "code": "10889",
+   "name": "รพ.สีคิ้ว",
+   "province": "นครราชสีมา",
+   "hosLevel": "M2",
+   "tgt": "S+"
+  },
+  {
+   "code": "10875",
+   "name": "รพ.จักราช",
+   "province": "นครราชสีมา",
+   "hosLevel": "F1",
+   "tgt": "S+"
+  },
+  {
+   "code": "10878",
+   "name": "รพ.โนนไทย",
+   "province": "นครราชสีมา",
+   "hosLevel": "F1",
+   "tgt": "S+"
+  },
+  {
+   "code": "10882",
+   "name": "รพ.ประทาย",
+   "province": "นครราชสีมา",
+   "hosLevel": "F1",
+   "tgt": "S"
+  },
+  {
+   "code": "10883",
+   "name": "รพ.ปักธงชัย",
+   "province": "นครราชสีมา",
+   "hosLevel": "F1",
+   "tgt": "S+"
+  },
+  {
+   "code": "10886",
+   "name": "รพ.ชุมพวง",
+   "province": "นครราชสีมา",
+   "hosLevel": "F1",
+   "tgt": "S"
+  },
+  {
+   "code": "10887",
+   "name": "รพ.สูงเนิน",
+   "province": "นครราชสีมา",
+   "hosLevel": "F1",
+   "tgt": "S+"
+  },
+  {
+   "code": "10872",
+   "name": "รพ.เสิงสาง",
+   "province": "นครราชสีมา",
+   "hosLevel": "F2",
+   "tgt": "S"
+  },
+  {
+   "code": "10873",
+   "name": "รพ.คง",
+   "province": "นครราชสีมา",
+   "hosLevel": "F2",
+   "tgt": "S"
+  },
+  {
+   "code": "10874",
+   "name": "รพ.บ้านเหลื่อม",
+   "province": "นครราชสีมา",
+   "hosLevel": "F2",
+   "tgt": "S"
+  },
+  {
+   "code": "10880",
+   "name": "รพ.ขามสะแกแสง",
+   "province": "นครราชสีมา",
+   "hosLevel": "F2",
+   "tgt": "S"
+  },
+  {
+   "code": "10885",
+   "name": "รพ.ห้วยแถลง",
+   "province": "นครราชสีมา",
+   "hosLevel": "F2",
+   "tgt": "S"
+  },
+  {
+   "code": "10888",
+   "name": "รพ.ขามทะเลสอ",
+   "province": "นครราชสีมา",
+   "hosLevel": "F2",
+   "tgt": "S"
+  },
+  {
+   "code": "10891",
+   "name": "รพ.หนองบุญมาก",
+   "province": "นครราชสีมา",
+   "hosLevel": "F2",
+   "tgt": "S"
+  },
+  {
+   "code": "10892",
+   "name": "รพ.แก้งสนามนาง",
+   "province": "นครราชสีมา",
+   "hosLevel": "F2",
+   "tgt": "S"
+  },
+  {
+   "code": "10893",
+   "name": "รพ.โนนแดง",
+   "province": "นครราชสีมา",
+   "hosLevel": "F2",
+   "tgt": "S"
+  },
+  {
+   "code": "10894",
+   "name": "รพ.วังน้ำเขียว",
+   "province": "นครราชสีมา",
+   "hosLevel": "F2",
+   "tgt": "S"
+  },
+  {
+   "code": "11602",
+   "name": "รพ.เฉลิมพระเกียรติสมเด็จย่า",
+   "province": "นครราชสีมา",
+   "hosLevel": "F2",
+   "tgt": "S"
+  },
+  {
+   "code": "11608",
+   "name": "รพ.ลำทะเมนชัย",
+   "province": "นครราชสีมา",
+   "hosLevel": "F2",
+   "tgt": "S"
+  },
+  {
+   "code": "22456",
+   "name": "รพ.พระทองคำ",
+   "province": "นครราชสีมา",
+   "hosLevel": "F2",
+   "tgt": "S"
+  },
+  {
+   "code": "24692",
+   "name": "รพ.เฉลิมพระเกียรติ.นม",
+   "province": "นครราชสีมา",
+   "hosLevel": "F2",
+   "tgt": "S"
+  },
+  {
+   "code": "27839",
+   "name": "รพ.บัวลาย",
+   "province": "นครราชสีมา",
+   "hosLevel": "F3",
+   "tgt": "S"
+  },
+  {
+   "code": "27840",
+   "name": "รพ.สีดา",
+   "province": "นครราชสีมา",
+   "hosLevel": "F3",
+   "tgt": "S"
+  },
+  {
+   "code": "27841",
+   "name": "รพ.เทพารักษ์",
+   "province": "นครราชสีมา",
+   "hosLevel": "F3",
+   "tgt": "S"
+  },
+  {
+   "code": "77498",
+   "name": "รพ.มกุฏคีรีวัน",
+   "province": "นครราชสีมา",
+   "hosLevel": "F3",
+   "tgt": "S"
+  },
+  {
+   "code": "10667",
+   "name": "รพ.บุรีรัมย์",
+   "province": "บุรีรัมย์",
+   "hosLevel": "A",
+   "tgt": "P+"
+  },
+  {
+   "code": "10897",
+   "name": "รพ.นางรอง",
+   "province": "บุรีรัมย์",
+   "hosLevel": "S",
+   "tgt": "A+"
+  },
+  {
+   "code": "10900",
+   "name": "รพ.ประโคนชัย",
+   "province": "บุรีรัมย์",
+   "hosLevel": "M2",
+   "tgt": "S+"
+  },
+  {
+   "code": "10904",
+   "name": "รพ.ลำปลายมาศ",
+   "province": "บุรีรัมย์",
+   "hosLevel": "M2",
+   "tgt": "S+"
+  },
+  {
+   "code": "10905",
+   "name": "รพ.สตึก",
+   "province": "บุรีรัมย์",
+   "hosLevel": "M2",
+   "tgt": "S+"
+  },
+  {
+   "code": "10895",
+   "name": "รพ.คูเมือง",
+   "province": "บุรีรัมย์",
+   "hosLevel": "F1",
+   "tgt": "S+"
+  },
+  {
+   "code": "10896",
+   "name": "รพ.กระสัง",
+   "province": "บุรีรัมย์",
+   "hosLevel": "F1",
+   "tgt": "S+"
+  },
+  {
+   "code": "10899",
+   "name": "รพ.ละหานทราย",
+   "province": "บุรีรัมย์",
+   "hosLevel": "F1",
+   "tgt": "S+"
+  },
+  {
+   "code": "10901",
+   "name": "รพ.บ้านกรวด",
+   "province": "บุรีรัมย์",
+   "hosLevel": "F1",
+   "tgt": "S+"
+  },
+  {
+   "code": "10902",
+   "name": "รพ.พุทไธสง",
+   "province": "บุรีรัมย์",
+   "hosLevel": "F1",
+   "tgt": "S+"
+  },
+  {
+   "code": "10898",
+   "name": "รพ.หนองกี่",
+   "province": "บุรีรัมย์",
+   "hosLevel": "F1",
+   "tgt": "S+"
+  },
+  {
+   "code": "10906",
+   "name": "รพ.ปะคำ",
+   "province": "บุรีรัมย์",
+   "hosLevel": "F2",
+   "tgt": "S"
+  },
+  {
+   "code": "10907",
+   "name": "รพ.นาโพธิ์",
+   "province": "บุรีรัมย์",
+   "hosLevel": "F2",
+   "tgt": "S"
+  },
+  {
+   "code": "10908",
+   "name": "รพ.หนองหงส์",
+   "province": "บุรีรัมย์",
+   "hosLevel": "F2",
+   "tgt": "S"
+  },
+  {
+   "code": "10909",
+   "name": "รพ.พลับพลาชัย",
+   "province": "บุรีรัมย์",
+   "hosLevel": "F2",
+   "tgt": "S"
+  },
+  {
+   "code": "10910",
+   "name": "รพ.ห้วยราช",
+   "province": "บุรีรัมย์",
+   "hosLevel": "F2",
+   "tgt": "S"
+  },
+  {
+   "code": "10911",
+   "name": "รพ.โนนสุวรรณ",
+   "province": "บุรีรัมย์",
+   "hosLevel": "F2",
+   "tgt": "S"
+  },
+  {
+   "code": "10912",
+   "name": "รพ.ชำนิ",
+   "province": "บุรีรัมย์",
+   "hosLevel": "F2",
+   "tgt": "S"
+  },
+  {
+   "code": "10913",
+   "name": "รพ.บ้านใหม่ไชยพจน์",
+   "province": "บุรีรัมย์",
+   "hosLevel": "F2",
+   "tgt": "S"
+  },
+  {
+   "code": "10914",
+   "name": "รพ.โนนดินแดง",
+   "province": "บุรีรัมย์",
+   "hosLevel": "F2",
+   "tgt": "S"
+  },
+  {
+   "code": "11619",
+   "name": "รพ.เฉลิมพระเกียรติ.บร",
+   "province": "บุรีรัมย์",
+   "hosLevel": "F2",
+   "tgt": "S"
+  },
+  {
+   "code": "28020",
+   "name": "รพ.บ้านด่าน",
+   "province": "บุรีรัมย์",
+   "hosLevel": "F2",
+   "tgt": "S"
+  },
+  {
+   "code": "23578",
+   "name": "รพ.แคนดง",
+   "province": "บุรีรัมย์",
+   "hosLevel": "F3",
+   "tgt": "S"
+  },
+  {
+   "code": "10668",
+   "name": "รพ.สุรินทร์",
+   "province": "สุรินทร์",
+   "hosLevel": "A",
+   "tgt": "P+"
+  },
+  {
+   "code": "10918",
+   "name": "รพ.ปราสาท",
+   "province": "สุรินทร์",
+   "hosLevel": "M1",
+   "tgt": "A+"
+  },
+  {
+   "code": "10922",
+   "name": "รพ.ศีขรภูมิ",
+   "province": "สุรินทร์",
+   "hosLevel": "M1",
+   "tgt": "A"
+  },
+  {
+   "code": "10916",
+   "name": "รพ.ท่าตูม",
+   "province": "สุรินทร์",
+   "hosLevel": "M2",
+   "tgt": "S+"
+  },
+  {
+   "code": "10920",
+   "name": "รพ.รัตนบุรี",
+   "province": "สุรินทร์",
+   "hosLevel": "M2",
+   "tgt": "S+"
+  },
+  {
+   "code": "10923",
+   "name": "รพ.สังขะ",
+   "province": "สุรินทร์",
+   "hosLevel": "M2",
+   "tgt": "S+"
+  },
+  {
+   "code": "10919",
+   "name": "รพ.กาบเชิง",
+   "province": "สุรินทร์",
+   "hosLevel": "F1",
+   "tgt": "S"
+  },
+  {
+   "code": "10924",
+   "name": "รพ.ลำดวน",
+   "province": "สุรินทร์",
+   "hosLevel": "F1",
+   "tgt": "S+"
+  },
+  {
+   "code": "10915",
+   "name": "รพ.ชุมพลบุรี",
+   "province": "สุรินทร์",
+   "hosLevel": "F2",
+   "tgt": "S"
+  },
+  {
+   "code": "10917",
+   "name": "รพ.จอมพระ",
+   "province": "สุรินทร์",
+   "hosLevel": "F2",
+   "tgt": "S"
+  },
+  {
+   "code": "10921",
+   "name": "รพ.สนม",
+   "province": "สุรินทร์",
+   "hosLevel": "F2",
+   "tgt": "S"
+  },
+  {
+   "code": "10925",
+   "name": "รพ.สำโรงทาบ",
+   "province": "สุรินทร์",
+   "hosLevel": "F2",
+   "tgt": "S"
+  },
+  {
+   "code": "10926",
+   "name": "รพ.บัวเชด",
+   "province": "สุรินทร์",
+   "hosLevel": "F2",
+   "tgt": "S"
+  },
+  {
+   "code": "22302",
+   "name": "รพ.พนมดงรัก",
+   "province": "สุรินทร์",
+   "hosLevel": "F2",
+   "tgt": "S"
+  },
+  {
+   "code": "27843",
+   "name": "รพ.ศรีณรงค์",
+   "province": "สุรินทร์",
+   "hosLevel": "F2",
+   "tgt": "S"
+  },
+  {
+   "code": "27844",
+   "name": "รพ.โนนนารายณ์",
+   "province": "สุรินทร์",
+   "hosLevel": "F2",
+   "tgt": "S"
+  },
+  {
+   "code": "27842",
+   "name": "รพ.เขวาสินรินทร์",
+   "province": "สุรินทร์",
+   "hosLevel": "F3",
+   "tgt": "S"
   }
  ],
  "demo": {

@@ -57,7 +57,7 @@ S_H, S_C, S_I, S_A, S_G, S_LOG = "รพ", "เกณฑ์", "รายกา�
 ws = wb.create_sheet("คำอธิบาย")
 title(ws, "ฐานข้อมูลแบบประเมินตนเอง SAP ทันตกรรม จังหวัดชัยภูมิ", span=4)
 rows = [
-    ("หลักการ", "โรงพยาบาลกรอกผ่านเว็บแอป (Google Apps Script ที่ผูกกับไฟล์นี้) โดยติ๊กเฉพาะงานที่ยังทำไม่ได้ ตั้งแต่ระดับ S ถึงระดับเป้าหมายของตนเอง ระบบคำนวณผลแล้วบันทึกลงชีตในไฟล์นี้อัตโนมัติ"),
+    ("หลักการ", "โรงพยาบาลในเขตสุขภาพที่ 9 (90 แห่ง) login แล้วกรอกผ่านเว็บบน Cloudflare Workers โดยติ๊กเฉพาะงานที่ยังทำไม่ได้ ตั้งแต่ระดับ S ถึงระดับเป้าหมายของตนเอง ระบบคำนวณผลแล้วบันทึกลงชีตในไฟล์นี้ผ่าน Apps Script ของไฟล์นี้"),
     ("", ""),
     ("ชีตสรุป (สูตรคำนวณ ห้ามพิมพ์ทับ)", ""),
     ("สรุปรายรพ", "สถานะ ผลประเมิน ระดับที่ผ่านจริง และรายการที่ต้องพัฒนาของแต่ละ รพ. พร้อมตัวเลขภาพรวมจังหวัด"),
@@ -70,7 +70,7 @@ rows = [
     ("ประวัติบันทึก", "บันทึกทุกครั้งที่กดบันทึกร่างหรือยืนยัน ต่อท้ายเสมอ ใช้ตรวจสอบย้อนหลัง"),
     ("", ""),
     ("ชีตข้อมูลตั้งต้น (แก้ไขได้ เฉพาะช่องสีเหลือง)", ""),
-    ("รพ", "รายชื่อ รพ. และระดับเป้าหมาย (เลือก S ถึง P+) · PIN ไม่บังคับ ถ้าใส่ รพ. ต้องกรอก PIN ก่อนบันทึก กัน รพ. อื่นบันทึกทับ"),
+    ("รพ", "รายชื่อ รพ. 90 แห่ง จังหวัด และระดับเป้าหมาย (เลือก S ถึง P+) · บัญชี login และรหัสผ่านอยู่ในไฟล์ ทะเบียนผู้ใช้ เขตสุขภาพที่ 9 ไม่ได้อยู่ในไฟล์นี้"),
     ("รายการงาน", "งานแต่ละข้อที่ถอดจากเอกสารเกณฑ์ แก้ถ้อยคำได้ · ใช้งาน = FALSE เพื่อซ่อนงานจากแบบประเมิน · ห้ามแก้ item_id ของงานที่มีผลบันทึกแล้ว · เพิ่มงานใหม่ให้ตั้ง item_id ไม่ซ้ำ"),
     ("เกณฑ์", "จำนวนสาขางานเฉพาะทางอื่นขั้นต่ำ และจำนวนทันตแพทย์ขั้นต่ำของแต่ละระดับ · ระดับ S และ S+ ใส่ 7 = ต้องผ่านงานเฉพาะทางอื่นทุกสาขา · ห้ามแก้คอลัมน์ ระดับ และ rank · ห้ามพิมพ์ข้อความอื่นใต้ตาราง"),
     ("นับทันตแพทย์", "นับรวม part-time และผู้ลาศึกษาต่อ · หลังปริญญา = หลักสูตรตั้งแต่ 4 เดือนถึงทันตแพทย์ประจำบ้านที่ยังไม่ได้ board · board = วุฒิบัตรหรืออนุมัติบัตร"),
@@ -88,7 +88,7 @@ widths(ws, {"A": 34, "B": 110})
 
 # ------------------------------------------------------------------ สรุปรายรพ
 ws = wb.create_sheet("สรุปรายรพ")
-title(ws, "สรุปผลประเมินรายโรงพยาบาล", "นับเฉพาะ รพ. ที่ยืนยันผลแล้ว ยกเว้นแถวบันทึกร่าง · ทุกช่องเป็นสูตรจากชีตผลประเมิน", span=12)
+title(ws, "สรุปผลประเมินรายโรงพยาบาล เขตสุขภาพที่ 9", "นับเฉพาะ รพ. ที่ยืนยันผลแล้ว ยกเว้นแถวบันทึกร่าง · ทุกช่องเป็นสูตรจากชีตผลประเมิน", span=12)
 A = Q(S_A)
 kpi = [
     ("โรงพยาบาลทั้งหมด", f"=COUNTA({Q(S_H)}!$A:$A)-1"),
@@ -101,21 +101,31 @@ kpi = [
 for i, (lab, fm) in enumerate(kpi, 4):
     ws.cell(i, 1, lab).font = f(10, True); ws.cell(i, 1).border = BOX
     c = ws.cell(i, 2, fm); c.font = f(12, True, "0A5566"); c.alignment = CEN; c.border = BOX
+PROVS = list(dict.fromkeys(h["province"] for h in HOSP))
+for i, t in enumerate(["จังหวัด", "รพ. ทั้งหมด", "ยืนยันผลแล้ว", "ผ่าน", "ไม่ผ่าน"], 4):
+    c = ws.cell(3, i, t); c.font = f(10, True, "FFFFFF"); c.fill = H_SUM; c.alignment = CEN; c.border = BOX
+for k, pv in enumerate(PROVS):
+    r = 4 + k
+    vals = [pv, f'=COUNTIF({Q(S_H)}!$E:$E,D{r})', f'=COUNTIFS({A}!$U:$U,D{r},{A}!$E:$E,"ยืนยันแล้ว")',
+            f'=COUNTIFS({A}!$U:$U,D{r},{A}!$E:$E,"ยืนยันแล้ว",{A}!$F:$F,"ผ่าน")', f"=F{r}-G{r}"]
+    for i, v in enumerate(vals, 4):
+        c = ws.cell(r, i, v); c.font = f(10, i == 4); c.border = BOX; c.alignment = Alignment(horizontal="left" if i == 4 else "center")
 HR = 11
 header(ws, HR, ["hcode", "โรงพยาบาล", "ระดับเป้าหมาย", "สถานะ", "ผลประเมิน", "ระดับที่ผ่านจริง",
                 "งานที่ต้องพัฒนา (งาน)", "ทำไม่ได้ทั้งหมด (งาน)", "ทันตแพทย์", "รายการที่ต้องพัฒนา",
-                "บันทึกล่าสุด", "แถวในชีตผลประเมิน"], H_SUM, 40)
+                "บันทึกล่าสุด", "แถวในชีตผลประเมิน", "จังหวัด"], H_SUM, 40)
 for k in range(NH):
     r, hr = HR + 1 + k, 2 + k
     ws.cell(r, 1, f"={Q(S_H)}!A{hr}")
     ws.cell(r, 2, f"={Q(S_H)}!B{hr}")
     ws.cell(r, 3, f"={Q(S_H)}!C{hr}")
     ws.cell(r, 12, f'=IFERROR(MATCH($A{r},{A}!$A:$A,0),"")')
+    ws.cell(r, 13, f"={Q(S_H)}!E{hr}")
     ws.cell(r, 4, f'=IF($L{r}="","ยังไม่ประเมิน",INDEX({A}!$E:$E,$L{r}))')
     for col, src in [(5, "F"), (6, "G"), (7, "I"), (8, "H"), (9, "N"), (10, "R"), (11, "V")]:
         ws.cell(r, col, f'=IF($L{r}="","",INDEX({A}!${src}:${src},$L{r}))')
     ws.cell(r, 11).number_format = "dd/mm/yyyy hh:mm"
-    for col in range(1, 13):
+    for col in range(1, 14):
         c = ws.cell(r, col); c.font = f(10); c.border = BOX
         c.alignment = WRAP if col == 10 else Alignment(vertical="top", horizontal="center" if col in (1, 3, 4, 5, 6, 7, 8, 9, 12) else "left")
 last = HR + NH
@@ -123,7 +133,7 @@ ws.conditional_formatting.add(f"E{HR+1}:E{last}", CellIsRule(operator="equal", f
 ws.conditional_formatting.add(f"E{HR+1}:E{last}", CellIsRule(operator="equal", formula=['"ไม่ผ่าน"'], fill=RED_F, font=Font(color=RED_T, bold=True)))
 ws.conditional_formatting.add(f"D{HR+1}:D{last}", CellIsRule(operator="equal", formula=['"ร่าง"'], fill=YEL_F, font=Font(color=YEL_T)))
 ws.conditional_formatting.add(f"I{HR+1}:I{last}", CellIsRule(operator="equal", formula=['"ไม่ผ่าน"'], font=Font(color=RED_T, bold=True)))
-widths(ws, {"A": 22, "B": 26, "C": 11, "D": 13, "E": 11, "F": 13, "G": 12, "H": 12, "I": 11, "J": 70, "K": 16, "L": 11})
+widths(ws, {"A": 22, "B": 26, "C": 11, "D": 13, "E": 11, "F": 13, "G": 12, "H": 12, "I": 11, "J": 70, "K": 16, "L": 11, "M": 13})
 ws.freeze_panes = f"C{HR+1}"
 
 # ------------------------------------------------------------------ สรุปรายงาน
@@ -146,7 +156,7 @@ for k in range(NI):
     ws.cell(r, 8, f'=COUNTIFS({G}!$D:$D,$A{r},{G}!$K:$K,"ยืนยันแล้ว",{G}!$J:$J,"ต้องพัฒนา")')
     ws.cell(r, 9, f"=IF(F{r}=0,0,G{r}/F{r})")
     ws.cell(r, 9).number_format = "0%"
-    ws.cell(r, 10, f"='ตาราง_รพ_x_งาน'!$W{9 + k}")
+    ws.cell(r, 10, f"='ตาราง_รพ_x_งาน'!${L(6 + NH + 1)}{10 + k}")
     for col in range(1, 12):
         c = ws.cell(r, col); c.font = f(10); c.border = BOX
         c.alignment = WRAP if col in (2, 5, 10) else Alignment(vertical="top", horizontal="center")
@@ -174,24 +184,25 @@ widths(ws, {"L": 3, "M": 9, "N": 30, "O": 16, "P": 16})
 ws = wb.create_sheet("ตาราง_รพ_x_งาน")
 title(ws, "ตารางไขว้ งาน × โรงพยาบาล", "✗ = ทำไม่ได้   ✓ = ทำได้   ช่องว่าง = ไม่ใช่งานในระดับเป้าหมายของ รพ.   … = ยังไม่ยืนยันผล", span=8)
 FC = 6  # first hospital column (F)
-labels = {3: "hcode", 4: "โรงพยาบาล", 5: "ระดับเป้าหมาย", 6: "rank เป้าหมาย", 7: "สถานะ"}
+labels = {3: "hcode", 4: "โรงพยาบาล", 5: "จังหวัด", 6: "ระดับเป้าหมาย", 7: "rank เป้าหมาย", 8: "สถานะ"}
 for r, t in labels.items():
     c = ws.cell(r, 5, t); c.font = f(9, True, "5B7079"); c.alignment = Alignment(horizontal="right")
 for j in range(NH):
     col = FC + j
     ws.cell(3, col, f"=INDEX({Q(S_H)}!$A:$A,COLUMN()-4)")
     ws.cell(4, col, f"=INDEX({Q(S_H)}!$B:$B,COLUMN()-4)")
-    ws.cell(5, col, f"=INDEX({Q(S_H)}!$C:$C,COLUMN()-4)")
-    ws.cell(6, col, f"=INDEX({Q(S_H)}!$D:$D,COLUMN()-4)")
-    ws.cell(7, col, f'=IFERROR(INDEX({A}!$E:$E,MATCH({L(col)}$3,{A}!$A:$A,0)),"ยังไม่ประเมิน")')
-    for r in range(3, 8):
+    ws.cell(5, col, f"=INDEX({Q(S_H)}!$E:$E,COLUMN()-4)")
+    ws.cell(6, col, f"=INDEX({Q(S_H)}!$C:$C,COLUMN()-4)")
+    ws.cell(7, col, f"=INDEX({Q(S_H)}!$D:$D,COLUMN()-4)")
+    ws.cell(8, col, f'=IFERROR(INDEX({A}!$E:$E,MATCH({L(col)}$3,{A}!$A:$A,0)),"ยังไม่ประเมิน")')
+    for r in range(3, 9):
         c = ws.cell(r, col); c.font = f(8); c.alignment = CEN; c.border = BOX
     ws.cell(4, col).alignment = Alignment(text_rotation=90, horizontal="center", vertical="bottom")
     ws.cell(4, col).font = f(9, True)
     ws.column_dimensions[L(col)].width = 5.5
 ws.row_dimensions[4].height = 150
-ws.row_dimensions[7].height = 30
-HR = 8
+ws.row_dimensions[8].height = 30
+HR = 9
 TC = FC + NH  # total column
 header(ws, HR, ["item_id", "สาขา", "ระดับงาน", "rank", "รายการงาน"] + ["" for _ in range(NH)] + ["รพ. ที่ทำไม่ได้", "รายชื่อ รพ. ที่ทำไม่ได้"], H_SUM, 24)
 for k in range(NI):
@@ -203,7 +214,7 @@ for k in range(NI):
     ws.cell(r, 5, f"={Q(S_I)}!G{ir}")
     for j in range(NH):
         col = FC + j; cl = L(col)
-        ws.cell(r, col, f'=IF($D{r}>{cl}$6,"",IF({cl}$7<>"ยืนยันแล้ว","…",IF(COUNTIFS({G}!$A:$A,{cl}$3,{G}!$D:$D,$A{r},{G}!$K:$K,"ยืนยันแล้ว")>0,"✗","✓")))')
+        ws.cell(r, col, f'=IF($D{r}>{cl}$7,"",IF({cl}$8<>"ยืนยันแล้ว","…",IF(COUNTIFS({G}!$A:$A,{cl}$3,{G}!$D:$D,$A{r},{G}!$K:$K,"ยืนยันแล้ว")>0,"✗","✓")))')
         ws.cell(r, col).alignment = CEN; ws.cell(r, col).font = f(10, True); ws.cell(r, col).border = BOX
     ws.cell(r, TC, f'=COUNTIF({L(FC)}{r}:{L(TC-1)}{r},"✗")')
     parts = ",".join(f'IF({L(FC+j)}{r}="✗",{L(FC+j)}$4,"")' for j in range(NH))
@@ -235,9 +246,9 @@ colsA = ["hcode", "ชื่อโรงพยาบาล", "ระดับเ
          "จำนวนงานที่ทำไม่ได้", "จำนวนงานที่ต้องพัฒนา", "ปฐมภูมิ", "สาขาหลักที่ผ่าน (จาก 4)",
          "งานเฉพาะทางอื่นที่ผ่าน (สาขา)", "งานเฉพาะทางอื่นที่ต้องผ่าน (สาขา)", "ทันตแพทย์",
          "ทันตแพทย์รวม (คน)", "หลังปริญญา (คน)", "board (สาขา)", "รายการที่ต้องพัฒนา",
-         "ผู้ประเมิน", "ตำแหน่ง", "โทรศัพท์", "บันทึกล่าสุด", "ยืนยันครั้งแรก", "จำนวนครั้งที่บันทึก"]
+         "ผู้ประเมิน", "ตำแหน่ง", "จังหวัด", "บันทึกล่าสุด", "ยืนยันครั้งแรก", "จำนวนครั้งที่บันทึก", "username ผู้บันทึก"]
 header(ws, 1, colsA, H_AUTO, 42)
-widths(ws, {L(i): w for i, w in enumerate([10, 24, 9, 8, 11, 10, 11, 10, 10, 9, 10, 11, 11, 9, 9, 9, 9, 60, 20, 18, 13, 16, 16, 9], 1)})
+widths(ws, {L(i): w for i, w in enumerate([10, 24, 9, 8, 11, 10, 11, 10, 10, 9, 10, 11, 11, 9, 9, 9, 9, 60, 20, 18, 13, 16, 16, 9, 14], 1)})
 ws.freeze_panes = "C2"
 for r in range(2, 40):
     ws.cell(r, 1).number_format = "@"
@@ -245,9 +256,9 @@ for r in range(2, 40):
 
 ws = wb.create_sheet(S_G)
 colsG = ["hcode", "ชื่อโรงพยาบาล", "ระดับเป้าหมาย", "item_id", "ลำดับสาขา", "สาขา", "กลุ่ม", "ระดับงาน",
-         "รายการงาน", "ผลต่อเกณฑ์", "สถานะ", "บันทึกล่าสุด"]
+         "รายการงาน", "ผลต่อเกณฑ์", "สถานะ", "บันทึกล่าสุด", "จังหวัด"]
 header(ws, 1, colsG, H_AUTO, 36)
-widths(ws, {L(i): w for i, w in enumerate([10, 24, 9, 10, 8, 26, 14, 8, 50, 13, 11, 16], 1)})
+widths(ws, {L(i): w for i, w in enumerate([10, 24, 9, 10, 8, 26, 14, 8, 50, 13, 11, 16, 13], 1)})
 ws.freeze_panes = "A2"
 for r in range(2, 40):
     ws.cell(r, 1).number_format = "@"
@@ -255,8 +266,8 @@ for r in range(2, 40):
 
 ws = wb.create_sheet(S_LOG)
 header(ws, 1, ["เวลา", "hcode", "ชื่อโรงพยาบาล", "การบันทึก", "ผู้ประเมิน", "ผลประเมิน", "ระดับที่ผ่านจริง",
-               "item_id ที่ทำไม่ได้", "ทันตแพทย์ รวม/หลังปริญญา/board"], H_AUTO, 36)
-widths(ws, {"A": 16, "B": 10, "C": 24, "D": 11, "E": 20, "F": 10, "G": 11, "H": 60, "I": 16})
+               "item_id ที่ทำไม่ได้", "ทันตแพทย์ รวม/หลังปริญญา/board", "username"], H_AUTO, 36)
+widths(ws, {"A": 16, "B": 10, "C": 24, "D": 11, "E": 20, "F": 10, "G": 11, "H": 60, "I": 16, "J": 14})
 ws.freeze_panes = "A2"
 for r in range(2, 40):
     ws.cell(r, 1).number_format = "dd/mm/yyyy hh:mm"
@@ -264,20 +275,21 @@ for r in range(2, 40):
 
 # ------------------------------------------------------------------ master tables
 ws = wb.create_sheet(S_H)
-header(ws, 1, ["hcode", "ชื่อโรงพยาบาล", "ระดับเป้าหมาย", "rank เป้าหมาย", "PIN (ไม่บังคับ)", "ผู้ประสานงาน", "โทรศัพท์"], H_EDIT)
+header(ws, 1, ["hcode", "ชื่อโรงพยาบาล", "ระดับเป้าหมาย", "rank เป้าหมาย", "จังหวัด", "ระดับ รพ.", "หมายเหตุ"], H_EDIT)
 for k, h in enumerate(HOSP):
     r = 2 + k
     ws.cell(r, 1, h["code"]).number_format = "@"
     ws.cell(r, 2, h["name"]); ws.cell(r, 3, h["tgt"])
     ws.cell(r, 4, f"=MATCH(C{r},{Q(S_C)}!$A$2:$A$7,0)-1")
-    ws.cell(r, 5).number_format = "@"
+    ws.cell(r, 5, h["province"]); ws.cell(r, 6, h["hosLevel"])
     for col in range(1, 8):
         c = ws.cell(r, col); c.font = f(10); c.border = BOX
-        if col in (3, 5, 6, 7): c.fill = INPUT
-        if col in (1, 3, 4, 5): c.alignment = Alignment(horizontal="center")
+        if col in (3, 7): c.fill = INPUT
+        if col in (1, 3, 4, 6): c.alignment = Alignment(horizontal="center")
 dv = DataValidation(type="list", formula1=f"={Q(S_C)}!$A$2:$A$7", allow_blank=False)
 ws.add_data_validation(dv); dv.add(f"C2:C{1+NH}")
-widths(ws, {"A": 10, "B": 28, "C": 13, "D": 11, "E": 14, "F": 24, "G": 14})
+widths(ws, {"A": 10, "B": 28, "C": 13, "D": 11, "E": 13, "F": 10, "G": 30})
+ws.auto_filter.ref = f"A1:G{1+NH}"
 ws.freeze_panes = "A2"
 
 ws = wb.create_sheet(S_I)

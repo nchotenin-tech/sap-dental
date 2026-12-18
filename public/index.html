@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>แบบประเมินตนเอง SAP ทันตกรรม จ.ชัยภูมิ</title>
-<meta name="description" content="แบบประเมินตนเองศักยภาพบริการทันตกรรม (SAP) ของโรงพยาบาลในจังหวัดชัยภูมิ ติ๊กเฉพาะงานที่ยังทำไม่ได้ แล้วระบบสรุปงานที่ต้องพัฒนา">
+<title>แบบประเมินตนเอง SAP ทันตกรรม เขตสุขภาพที่ 9</title>
+<meta name="description" content="แบบประเมินตนเองศักยภาพบริการทันตกรรม (SAP) ของโรงพยาบาลในเขตสุขภาพที่ 9 ติ๊กเฉพาะงานที่ยังทำไม่ได้ แล้วระบบสรุปงานที่ต้องพัฒนา">
 <meta name="theme-color" content="#0e7490">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230e7490'/%3E%3Cpath d='M12 5.5c-1.8-1.6-4.5-1.8-6-.2-2 2.1-1 6 .8 9.4C8 16.8 9 19.5 10.2 20c1 .4 1.3-1.2 1.8-1.2s.8 1.6 1.8 1.2c1.2-.5 2.2-3.2 3.4-5.3 1.8-3.4 2.8-7.3.8-9.4-1.5-1.6-4.2-1.4-6 .2Z' fill='none' stroke='white' stroke-width='1.8'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -16,18 +16,35 @@
 <div class="topbar"><div class="wrap">
   <div class="brand">
     <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5.5c-1.8-1.6-4.5-1.8-6-.2-2 2.1-1 6 .8 9.4C8 16.8 9 19.5 10.2 20c1 .4 1.3-1.2 1.8-1.2s.8 1.6 1.8 1.2c1.2-.5 2.2-3.2 3.4-5.3 1.8-3.4 2.8-7.3.8-9.4-1.5-1.6-4.2-1.4-6 .2Z"/></svg></div>
-    <div><b>SAP ทันตกรรม</b><span>แบบประเมินตนเองรายงาน · จ.ชัยภูมิ</span></div>
+    <div><b>SAP ทันตกรรม</b><span>แบบประเมินตนเองรายงาน · เขตสุขภาพที่ 9</span></div>
   </div>
-  <div class="tabs" role="tablist">
+  <div class="tabs" role="tablist" id="tabs" hidden>
     <button class="tab" role="tab" aria-selected="true" data-view="assess" id="tab-assess">ประเมิน</button>
-    <button class="tab" role="tab" aria-selected="false" data-view="dash" id="tab-dash">ภาพรวมจังหวัด</button>
+    <button class="tab" role="tab" aria-selected="false" data-view="dash" id="tab-dash">ภาพรวม</button>
     <button class="tab" role="tab" aria-selected="false" data-view="ref" id="tab-ref">เกณฑ์อ้างอิง</button>
+  </div>
+  <div class="userbox" id="userBox" hidden>
+    <span class="uname"><b id="userName"></b><small id="userRole"></small></span>
+    <button class="btn-mini" id="logoutBtn" type="button">ออกจากระบบ</button>
   </div>
   <button class="icbtn" id="themeBtn" title="สลับโหมดสว่าง/มืด" aria-label="สลับธีม"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z"/></svg></button>
 </div></div>
 
 <div class="wrap">
-  <div id="loading" class="loading"><div class="spinner"></div>กำลังโหลดข้อมูลจาก Google Sheet…</div>
+  <section class="view" id="view-login" hidden>
+    <form class="loginbox" id="loginForm" autocomplete="on" novalidate>
+      <h1>เข้าสู่ระบบ</h1>
+      <p class="lsub">แบบประเมินตนเองศักยภาพบริการทันตกรรม (SAP) เขตสุขภาพที่ 9</p>
+      <label class="field" for="loginUser"><span>ชื่อผู้ใช้</span><input id="loginUser" name="username" autocomplete="username" inputmode="text" required></label>
+      <label class="field" for="loginPass"><span>รหัสผ่าน</span><input id="loginPass" name="password" type="password" autocomplete="current-password" required></label>
+      <div class="lerr" id="loginErr" role="alert" hidden></div>
+      <button class="btn btn-primary" id="loginBtn" type="submit">เข้าสู่ระบบ</button>
+      <p class="lhint">โรงพยาบาล: ชื่อผู้ใช้คือรหัสหน่วยบริการ (เช่น 10702) · รหัสผ่านเริ่มต้นคือ hos ตามด้วยรหัสหน่วยบริการ (เช่น hos10702) · ลืมรหัสผ่านติดต่อผู้ดูแลระบบของเขต</p>
+    </form>
+  </section>
+  <div class="pwbanner" id="pwBanner" hidden>บัญชีนี้ยังใช้รหัสผ่านเริ่มต้น ซึ่งคนที่รู้รหัสหน่วยบริการเดาได้ แนะนำให้ติดต่อผู้ดูแลระบบของเขตเพื่อตั้งรหัสผ่านใหม่</div>
+  <div class="robanner" id="roBanner" hidden>มุมมองผู้ดูแล: ดูผลการประเมินได้อย่างเดียว การติ๊กและบันทึกทำได้เฉพาะบัญชีของโรงพยาบาล</div>
+  <div id="loading" class="loading" hidden><div class="spinner"></div>กำลังโหลดข้อมูลจาก Google Sheet…</div>
   <div id="loadError" class="errorbox" hidden></div>
 
   <section class="view" id="view-assess" hidden>
@@ -60,7 +77,7 @@
   <section class="view" id="view-dash" hidden>
     <div class="sect-head" style="margin-bottom:14px">
       <p id="loadedAt"></p>
-      <button class="btn btn-ghost" id="reloadBtn">โหลดข้อมูลล่าสุด</button>
+      <div class="filters"><select id="fProv" aria-label="เลือกจังหวัด" hidden></select><button class="btn btn-ghost" id="reloadBtn">โหลดข้อมูลล่าสุด</button></div>
     </div>
     <div class="tiles" id="tiles"></div>
     <div class="sect">
@@ -93,7 +110,7 @@
     <div class="tablewrap"><table class="reftable" id="refTable"></table></div>
   </section>
 
-  <div class="foot">แบบประเมินตนเอง SAP ทันตกรรม · จังหวัดชัยภูมิ · ข้อมูลบันทึกใน Google Sheet</div>
+  <div class="foot">แบบประเมินตนเอง SAP ทันตกรรม · เขตสุขภาพที่ 9 · ข้อมูลบันทึกใน Google Sheet</div>
 </div>
 <div class="toast" id="toast" hidden></div>
 

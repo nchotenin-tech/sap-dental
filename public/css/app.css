@@ -220,3 +220,25 @@ details.cat>summary{padding:11px 14px}
 .refname{display:flex;align-items:center;gap:8px}
 .rcard .rsec{display:flex;align-items:center}
 @media(max-width:560px){.spec-ic{width:32px;height:32px}}
+/* login + user */
+.loginbox{max-width:420px;margin:48px auto 24px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow);padding:26px 24px;display:flex;flex-direction:column;gap:14px}
+.loginbox h1{font-size:1.4rem}
+.loginbox .lsub{margin:-6px 0 4px;color:var(--muted);font-size:.88rem}
+.loginbox .field input{font-size:1rem;padding:11px 12px}
+.loginbox .btn{width:100%;padding:12px}
+.loginbox .lhint{margin:0;font-size:.78rem;color:var(--muted)}
+.lerr{background:var(--bad-bg);color:var(--bad);border-radius:var(--r-sm);padding:9px 12px;font-size:.86rem;font-weight:600}
+.lerr.ok{background:var(--ok-bg);color:var(--ok)}
+.userbox{display:flex;align-items:center;gap:10px;min-width:0}
+.userbox .uname{display:flex;flex-direction:column;line-height:1.2;text-align:right;min-width:0}
+.userbox .uname b{font-size:.86rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+.userbox .uname small{font-size:.72rem;color:var(--muted)}
+.tabs[hidden]+.userbox{margin-left:auto}
+.pwbanner,.robanner{margin:14px 0 0;border-radius:var(--r-sm);padding:9px 13px;font-size:.84rem}
+.pwbanner{background:var(--warn-bg);color:var(--warn)}
+.robanner{background:var(--opt-bg);color:var(--opt)}
+.item input:disabled{cursor:default}
+.item:has(input:disabled){cursor:default}
+.item:has(input:disabled):hover{border-color:var(--border)}
+select.hosp:disabled{opacity:1;color:var(--fg);background:var(--surface-2)}
+@media(max-width:560px){.userbox .uname b{max-width:140px}}

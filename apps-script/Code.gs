@@ -1,10 +1,15 @@
 /**
- * แบบประเมินตนเอง SAP ทันตกรรม จังหวัดชัยภูมิ
+ * แบบประเมินตนเอง SAP ทันตกรรม เขตสุขภาพที่ 9
  * Google Apps Script (ผูกกับ Google Sheet ฐานข้อมูล) ทำหน้าที่ API ให้เว็บบน Cloudflare Workers
  *
  * ชีตที่สคริปต์ใช้ (ห้ามเปลี่ยนชื่อชีตหรือลำดับคอลัมน์):
  *   รพ, เกณฑ์, รายการงาน      = ข้อมูลตั้งต้น (แก้ไขได้)
  *   ผลประเมิน, งานที่ทำไม่ได้, ประวัติบันทึก = สคริปต์เขียนให้อัตโนมัติ (ห้ามแก้ด้วยมือ)
+ *
+ * สิทธิ์ผู้ใช้มาจาก Cloudflare Worker (ตรวจ login กับ Auth API แล้ว) ในฟิลด์ auth = {username, type, hcode, province}
+ *   รพ.     = เห็นและบันทึกได้เฉพาะ รพ. ของตัวเอง
+ *   จังหวัด = ดูทุก รพ. ในจังหวัด (บันทึกไม่ได้)
+ *   เขต     = ดูทุก รพ. (บันทึกไม่ได้)
  */
 
 var SHEET = {
@@ -15,7 +20,7 @@ var SHEET = {
   GAPS: 'งานที่ทำไม่ได้',
   LOG: 'ประวัติบันทึก'
 };
-var APP_TITLE = 'แบบประเมินตนเอง SAP ทันตกรรม จ.ชัยภูมิ';
+var APP_TITLE = 'แบบประเมินตนเอง SAP ทันตกรรม เขตสุขภาพที่ 9';
 var STATUS_DRAFT = 'ร่าง';
 var STATUS_DONE = 'ยืนยันแล้ว';
 var LEVELS = ['S', 'S+', 'A', 'A+', 'P', 'P+'];
@@ -23,7 +28,7 @@ var LEVELS = ['S', 'S+', 'A', 'A+', 'P', 'P+'];
 /* --------------------------------------------------------------------- API */
 /*
  * หน้าเว็บอยู่บน Cloudflare Workers ส่วนสคริปต์นี้ทำหน้าที่เป็น API อ่าน/เขียน Google Sheet
- * Worker เรียกด้วย POST {action, key, payload}
+ * Worker เรียกด้วย POST {action, key, auth, payload}
  *   action = "init"  -> ข้อมูลตั้งต้นและผลที่บันทึกไว้
  *   action = "save"  -> บันทึกผลประเมินของ 1 รพ.
  * key ต้องตรงกับ Script property ชื่อ API_KEY (สร้างด้วยฟังก์ชัน createApiKey)
@@ -35,8 +40,8 @@ function doPost(e) {
     try { body = JSON.parse((e && e.postData && e.postData.contents) || '{}'); }
     catch (err) { throw new Error('รูปแบบคำขอไม่ถูกต้อง'); }
     checkKey_(body.key);
-    if (body.action === 'init') return getInitData();
-    if (body.action === 'save') return saveAssessment(body.payload || {});
+    if (body.action === 'init') return getInitData(body.auth);
+    if (body.action === 'save') return saveAssessment(body.payload || {}, body.auth);
     throw new Error('ไม่รู้จักคำสั่ง ' + body.action);
   });
 }
@@ -79,7 +84,7 @@ function onOpen() {
 /* ------------------------------------------------------------- sheet helpers */
 
 /** Google Sheet ฐานข้อมูล: เปิดด้วย ID เสมอ สคริปต์จึงใช้ได้ทั้งแบบผูกกับชีตและแบบแยกไฟล์ */
-var SHEET_ID = '1CFwmAI1dmDTI7G3vL6EZQWBEqCAovBC4RamJf2DWKBA';
+var SHEET_ID = '1k6HGwazjvJhVaMAVEMw3WVKT600DXNfEOtiseUzfLnw';
 
 function ss_() {
   return SHEET_ID ? SpreadsheetApp.openById(SHEET_ID) : SpreadsheetApp.getActiveSpreadsheet();
@@ -158,23 +163,37 @@ function loadMaster_() {
       code: str_(r[0]),
       name: str_(r[1]),
       tgt: rankOf[lv],
-      pin: str_(r[4])
+      province: str_(r[4]),
+      hosLevel: str_(r[5])
     };
   });
 
   return { criteria: criteria, items: items, hospitals: hospitals };
 }
 
-/** ข้อมูลทั้งหมดสำหรับหน้าเว็บ (ไม่ส่ง PIN) */
-function getInitData() {
+/** รพ. ที่ผู้ใช้คนนี้มีสิทธิ์เห็น */
+function scope_(auth, hospitals) {
+  if (!auth || !auth.type) throw new Error('ต้องเข้าสู่ระบบก่อน');
+  if (auth.type === 'เขต') return hospitals;
+  if (auth.type === 'จังหวัด') return hospitals.filter(function (h) { return h.province === str_(auth.province); });
+  if (auth.type === 'รพ.') return hospitals.filter(function (h) { return h.code === str_(auth.hcode); });
+  throw new Error('ประเภทผู้ใช้ไม่ถูกต้อง');
+}
+
+/** ข้อมูลสำหรับหน้าเว็บ เฉพาะ รพ. ที่ผู้ใช้มีสิทธิ์เห็น */
+function getInitData(auth) {
   var m = loadMaster_();
+  var visible = scope_(auth, m.hospitals);
+  var allowed = {};
+  visible.forEach(function (h) { allowed[h.code] = true; });
   var records = {};
 
   rows_(SHEET.ASSESS).forEach(function (r) {
+    if (!allowed[str_(r[0])]) return;
     records[str_(r[0])] = {
       status: str_(r[4]),
       total: num_(r[14]), post: num_(r[15]), board: num_(r[16]),
-      assessor: str_(r[18]), position: str_(r[19]), phone: str_(r[20]),
+      assessor: str_(r[18]), position: str_(r[19]),
       updatedAt: iso_(r[21]),
       ticks: []
     };
@@ -188,9 +207,10 @@ function getInitData() {
     title: APP_TITLE,
     criteria: m.criteria,
     items: m.items,
-    hospitals: m.hospitals.map(function (h) {
-      return { code: h.code, name: h.name, tgt: h.tgt, hasPin: h.pin !== '' };
+    hospitals: visible.map(function (h) {
+      return { code: h.code, name: h.name, tgt: h.tgt, province: h.province, hosLevel: h.hosLevel };
     }),
+    canEdit: auth.type === 'รพ.',
     records: records,
     loadedAt: new Date().toISOString()
   };
@@ -200,9 +220,10 @@ function getInitData() {
 
 /**
  * บันทึกผลประเมินของ 1 รพ.
- * p = {code, pin, status:'ร่าง'|'ยืนยันแล้ว', ticks:[item_id], total, post, board, assessor, position, phone}
+ * p    = {code, status:'ร่าง'|'ยืนยันแล้ว', ticks:[item_id], total, post, board, assessor, position}
+ * auth = ผู้ใช้ที่ login (ต้องเป็นประเภท รพ. และรหัสตรงกับ p.code)
  */
-function saveAssessment(p) {
+function saveAssessment(p, auth) {
   var lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
@@ -210,7 +231,9 @@ function saveAssessment(p) {
     var code = str_(p && p.code);
     var h = m.hospitals.filter(function (x) { return x.code === code; })[0];
     if (!h) throw new Error('ไม่พบรหัสโรงพยาบาล ' + code);
-    if (h.pin !== '' && str_(p.pin) !== h.pin) throw new Error('รหัส PIN ของ ' + h.name + ' ไม่ถูกต้อง');
+    if (!auth || !auth.type) throw new Error('ต้องเข้าสู่ระบบก่อน');
+    if (auth.type !== 'รพ.') throw new Error('บัญชีผู้ดูแลดูผลได้อย่างเดียว บันทึกแทน รพ. ไม่ได้');
+    if (str_(auth.hcode) !== code) throw new Error('บันทึกได้เฉพาะผลประเมินของ รพ. ตัวเอง');
 
     var status = p.status === STATUS_DONE ? STATUS_DONE : STATUS_DRAFT;
     var dent = { total: num_(p.total), post: num_(p.post), board: num_(p.board) };
@@ -244,7 +267,7 @@ function saveAssessment(p) {
 
     // ---- ผลประเมิน: 1 แถวต่อ รพ. (upsert)
     var shA = sheet_(SHEET.ASSESS);
-    var aRows = shA.getLastRow() > 1 ? shA.getRange(2, 1, shA.getLastRow() - 1, 24).getValues() : [];
+    var aRows = shA.getLastRow() > 1 ? shA.getRange(2, 1, shA.getLastRow() - 1, 25).getValues() : [];
     var idx = -1;
     for (var i = 0; i < aRows.length; i++) if (str_(aRows[i][0]) === code) { idx = i; break; }
     var prev = idx >= 0 ? aRows[idx] : null;
@@ -263,17 +286,18 @@ function saveAssessment(p) {
       dent.post === null ? '' : dent.post,
       dent.board === null ? '' : dent.board,
       mustList.join('\n'),
-      str_(p.assessor), str_(p.position), str_(p.phone),
-      now, firstConfirmed, count
+      str_(p.assessor), str_(p.position), h.province,
+      now, firstConfirmed, count, str_(auth.username)
     ];
     var aAt = idx >= 0 ? idx + 2 : Math.max(shA.getLastRow(), 1) + 1;
     shA.getRange(aAt, 1).setNumberFormat('@');           // hcode เป็นข้อความเสมอ
+    shA.getRange(aAt, 25).setNumberFormat('@');
     shA.getRange(aAt, 22, 1, 2).setNumberFormat('dd/mm/yyyy hh:mm');
     shA.getRange(aAt, 1, 1, aRow.length).setValues([aRow]);
 
     // ---- งานที่ทำไม่ได้: ลบของ รพ. นี้ทั้งหมด แล้วเขียนชุดใหม่
     var shG = sheet_(SHEET.GAPS);
-    var GW = 12;
+    var GW = 13;
     var gLast = shG.getLastRow();
     var keep = gLast > 1 ? shG.getRange(2, 1, gLast - 1, GW).getValues()
       .filter(function (r) { return str_(r[0]) !== '' && str_(r[0]) !== code; }) : [];
@@ -282,7 +306,7 @@ function saveAssessment(p) {
     var add = m.items.filter(function (it) { return ticks[it.id]; }).map(function (it) {
       return [code, h.name, levelName, it.id, it.cat, it.catName, it.group,
         m.criteria[it.lv].level, it.text,
-        blockSet[it.id] ? 'ต้องพัฒนา' : 'ไม่กระทบเกณฑ์', status, now];
+        blockSet[it.id] ? 'ต้องพัฒนา' : 'ไม่กระทบเกณฑ์', status, now, h.province];
     });
     var all = keep.concat(add);
     if (gLast > 1) shG.getRange(2, 1, gLast - 1, GW).clearContent();
@@ -297,11 +321,13 @@ function saveAssessment(p) {
     var lAt = Math.max(shL.getLastRow(), 1) + 1;
     shL.getRange(lAt, 1).setNumberFormat('dd/mm/yyyy hh:mm');
     shL.getRange(lAt, 2).setNumberFormat('@');
-    shL.getRange(lAt, 1, 1, 9).setValues([[
+    shL.getRange(lAt, 10).setNumberFormat('@');
+    shL.getRange(lAt, 1, 1, 10).setValues([[
       now, code, h.name, status === STATUS_DONE ? 'ยืนยัน' : 'บันทึกร่าง',
       str_(p.assessor), resultText, achieved,
       Object.keys(ticks).join(', '),
-      [dent.total, dent.post, dent.board].map(function (v) { return v === null ? '-' : v; }).join(' / ')
+      [dent.total, dent.post, dent.board].map(function (v) { return v === null ? '-' : v; }).join(' / '),
+      str_(auth.username)
     ]]);
 
     return { ok: true, status: status, savedAt: now.toISOString(), result: resultText, achieved: achieved };

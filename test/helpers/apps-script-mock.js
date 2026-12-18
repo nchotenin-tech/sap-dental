@@ -1,6 +1,7 @@
 // จำลอง Google Apps Script + Google Sheet ในหน่วยความจำ เพื่อทดสอบ apps-script/Code.gs
 import fs from 'node:fs';
 import vm from 'node:vm';
+import nodeCrypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -34,32 +35,68 @@ class Range {
     }
     return this;
   }
+  setValue(v) { return this.setValues([[v]]); }
+  getValue() { return this.getValues()[0][0]; }
   clearContent() { for (let i = 0; i < this.nr; i++) for (let j = 0; j < this.nc; j++) { const row = this.s.d[this.r - 1 + i]; if (row) row[this.c - 1 + j] = ''; } return this; }
   setNumberFormat(f) { for (let i = 0; i < this.nr; i++) for (let j = 0; j < this.nc; j++) this.s.fmt[(this.r + i) + ':' + (this.c + j)] = f; return this; }
 }
 
-export function createAppsScript({ apiKey = 'test-key', pins = {} } = {}) {
-  const crit = [['S', 0, 7, 2, 0, 0], ['S+', 1, 7, 0, 2, 0], ['A', 2, 2, 0, 4, 0], ['A+', 3, 4, 0, 6, 2], ['P', 4, 4, 0, 8, 4], ['P+', 5, 4, 0, 10, 6]];
-  const sheets = {
-    'รพ': new Sheet([['hcode'], ...master.hospitals.map(h => [h.code, h.name, h.tgt, LV.indexOf(h.tgt), pins[h.code] || '', '', ''])]),
-    'เกณฑ์': new Sheet([['ระดับ'], ...crit, [], ['ที่มา: FINAL_SAP dent'], ['ทันตแพทย์: นับรวม part-time'], ['ระดับ S และ S+ ใส่ 7']]), // แถวหมายเหตุเหมือนชีตจริง
-    'รายการงาน': new Sheet([['item_id'], ...master.items.map(i => [i.id, i.cat, i.catName, i.group, i.lv, LV.indexOf(i.lv), i.text, true])]),
-    'ผลประเมิน': new Sheet([new Array(24).fill('h')]),
-    'งานที่ทำไม่ได้': new Sheet([new Array(12).fill('h')]),
-    'ประวัติบันทึก': new Sheet([new Array(9).fill('h')])
-  };
-  const props = apiKey ? { API_KEY: apiKey } : {};
-  const ctx = vm.createContext({
-    SpreadsheetApp: { openById: id => { if (id !== '1CFwmAI1dmDTI7G3vL6EZQWBEqCAovBC4RamJf2DWKBA') throw new Error('wrong sheet id ' + id); return { getSheetByName: n => sheets[n] || null }; }, getActiveSpreadsheet: () => { throw new Error('should open by id'); }, getUi: () => ({}) },
-    LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
+const CRIT = [['S', 0, 7, 2, 0, 0], ['S+', 1, 7, 0, 2, 0], ['A', 2, 2, 0, 4, 0], ['A+', 3, 4, 0, 6, 2], ['P', 4, 4, 0, 8, 4], ['P+', 5, 4, 0, 10, 6]];
+
+function gasGlobals(sheets, props, extra = {}) {
+  return vm.createContext({
+    SpreadsheetApp: { openById: () => ({ getSheetByName: n => sheets[n] || null }), getActiveSpreadsheet: () => ({ getSheetByName: n => sheets[n] || null }), getUi: () => ({}) },
+    LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {}, tryLock() { return true; } }) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; } }) },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: s => ({ setMimeType() { return this; }, getContent: () => s }) },
-    Utilities: { getUuid: () => crypto.randomUUID() },
+    Utilities: {
+      getUuid: () => crypto.randomUUID(),
+      DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },
+      // เหมือน Apps Script: คืน byte แบบมีเครื่องหมาย (-128..127)
+      computeDigest: (alg, v) => Array.from(nodeCrypto.createHash(alg).update(String(v), 'utf8').digest()).map(b => (b > 127 ? b - 256 : b)),
+      formatDate: d => d.toISOString()
+    },
     Logger: { log() {} },
-    Date, JSON, Math, Object, Array, String, Number, Error
+    Date, JSON, Math, Object, Array, String, Number, Error, isFinite,
+    ...extra
   });
+}
+const postFn = ctx => body => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(body) } }).getContent());
+
+/** Apps Script ของชีต SAP */
+export function createAppsScript({ apiKey = 'test-key' } = {}) {
+  const sheets = {
+    'รพ': new Sheet([['hcode'], ...master.hospitals.map(h => [h.code, h.name, h.tgt, LV.indexOf(h.tgt), h.province, h.hosLevel, ''])]),
+    'เกณฑ์': new Sheet([['ระดับ'], ...CRIT, [], ['ที่มา: FINAL_SAP dent'], ['ทันตแพทย์: นับรวม part-time'], ['ระดับ S และ S+ ใส่ 7']]), // แถวหมายเหตุเหมือนชีตจริง
+    'รายการงาน': new Sheet([['item_id'], ...master.items.map(i => [i.id, i.cat, i.catName, i.group, i.lv, LV.indexOf(i.lv), i.text, true])]),
+    'ผลประเมิน': new Sheet([new Array(25).fill('h')]),
+    'งานที่ทำไม่ได้': new Sheet([new Array(13).fill('h')]),
+    'ประวัติบันทึก': new Sheet([new Array(10).fill('h')])
+  };
+  const props = apiKey ? { API_KEY: apiKey } : {};
+  const ctx = gasGlobals(sheets, props);
   vm.runInContext(fs.readFileSync(root + 'apps-script/Code.gs', 'utf8'), ctx);
-  /** เรียก doPost เหมือน Worker ส่งมา แล้วคืน JSON ที่ Apps Script ตอบ */
-  const post = body => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(body) } }).getContent());
-  return { ctx, sheets, props, post };
+  return { ctx, sheets, props, post: postFn(ctx) };
+}
+
+/** Auth API ของไฟล์ทะเบียนผู้ใช้ */
+export function createAuth({ apiKey = 'auth-key', extraUsers = [] } = {}) {
+  const users = master.hospitals.map(h => [h.code, h.name, 'รพ.', h.code, h.province, '', '*', 'ใช้งาน', '', '', '', '', '', '']);
+  const sheets = {
+    'ผู้ใช้': new Sheet([new Array(14).fill('h'), ...users, ...extraUsers]),
+    'หน่วยบริการ': new Sheet([['รหัส']]),
+    'บันทึกการเข้าใช้': new Sheet([new Array(5).fill('h')])
+  };
+  const props = apiKey ? { API_KEY: apiKey } : {};
+  const store = {};
+  const CacheService = { getScriptCache: () => ({ get: k => (k in store ? store[k] : null), put: (k, v) => { store[k] = v; }, remove: k => { delete store[k]; } }) };
+  const ctx = gasGlobals(sheets, props, { CacheService });
+  vm.runInContext(fs.readFileSync(root + 'auth/Code.gs', 'utf8'), ctx);
+  /** จำลองการพิมพ์ค่าในชีต ผู้ใช้ แล้วให้ onEdit ทำงาน */
+  const edit = (row, col, value) => {
+    sheets['ผู้ใช้'].getRange(row, col).setValues([[value]]);
+    const sh = sheets['ผู้ใช้'];
+    ctx.onEdit({ range: { getSheet: () => ({ getName: () => 'ผู้ใช้', getRange: (r, c, nr, nc) => sh.getRange(r, c, nr, nc) }), getColumn: () => col, getNumColumns: () => 1, getRow: () => row, getNumRows: () => 1 } });
+  };
+  return { ctx, sheets, props, post: postFn(ctx), edit, cache: store };
 }
