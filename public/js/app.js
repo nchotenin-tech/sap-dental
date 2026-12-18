@@ -33,8 +33,48 @@ function showLogin(msg){
   $("view-login").hidden=false;
   var err=$("loginErr"); err.className="lerr"; err.hidden=!msg; err.textContent=msg||"";
   $("loginPass").value="";
-  setTimeout(function(){ ($("loginUser").value?$("loginPass"):$("loginUser")).focus(); },0);
+  loadLoginList();
+  setTimeout(function(){ (loginUsername()?$("loginPass"):(LOGIN_ADMIN()?$("loginUser"):$("loginProv"))).focus(); },0);
 }
+/* login ด้วย dropdown จังหวัด > โรงพยาบาล รายชื่อจาก /data/hospitals.json (ไฟล์ในเว็บ โหลดได้ก่อน login) */
+var LOGIN_HOSP=null, ADMIN_OPT="__admin";
+var LOGIN_ADMIN=function(){ return $("loginProv").value===ADMIN_OPT; };
+function lsGet(k){ try{ return localStorage.getItem(k)||""; }catch(e){ return ""; } }
+function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+function loadLoginList(){
+  if(LOGIN_HOSP) return;
+  fetch("/data/hospitals.json").then(function(r){ if(!r.ok) throw new Error(); return r.json(); }).then(function(list){
+    LOGIN_HOSP=list.slice().sort(function(a,b){ return a.n.localeCompare(b.n,"th"); });
+    var provs=[]; LOGIN_HOSP.forEach(function(h){ if(provs.indexOf(h.p)<0) provs.push(h.p); });
+    provs.sort(function(a,b){ return a.localeCompare(b,"th"); });
+    $("loginProv").innerHTML='<option value="">เลือกจังหวัด</option>'+provs.map(function(p){
+      var n=LOGIN_HOSP.filter(function(h){return h.p===p;}).length;
+      return '<option value="'+esc(p)+'">'+esc(p)+' ('+n+' รพ.)</option>';
+    }).join("")+'<option value="'+ADMIN_OPT+'">ผู้ดูแลระบบ (พิมพ์ชื่อผู้ใช้)</option>';
+    var lp=lsGet("sapd_prov"), lh=lsGet("sapd_hosp");
+    if(lp && (provs.indexOf(lp)>=0 || lp===ADMIN_OPT)){ $("loginProv").value=lp; loginProvChanged(); if(lh && lp!==ADMIN_OPT){ $("loginHosp").value=lh; loginHospChanged(); } }
+  }).catch(function(){
+    LOGIN_HOSP=[]; $("loginProv").innerHTML='<option value="'+ADMIN_OPT+'">โหลดรายชื่อไม่สำเร็จ (พิมพ์ชื่อผู้ใช้)</option>'; loginProvChanged();
+  });
+}
+function loginProvChanged(){
+  var p=$("loginProv").value, admin=LOGIN_ADMIN(), sel=$("loginHosp");
+  $("loginHospWrap").hidden=admin; $("loginUserWrap").hidden=!admin;
+  if(admin){ sel.innerHTML=""; $("loginHint").innerHTML="บัญชีผู้ดูแลจังหวัด/เขต เช่น admin-r9 · ลืมรหัสผ่านติดต่อผู้ดูแลระบบของเขต"; return; }
+  $("loginUser").value="";
+  var hs=(LOGIN_HOSP||[]).filter(function(h){return h.p===p;});
+  sel.disabled=!p;
+  sel.innerHTML=p?'<option value="">เลือกโรงพยาบาล</option>'+hs.map(function(h){return '<option value="'+esc(h.c)+'">'+esc(h.n)+'</option>';}).join(""):'<option value="">เลือกจังหวัดก่อน</option>';
+  loginHospChanged();
+}
+function loginHospChanged(){
+  var c=$("loginHosp").value;
+  $("loginHint").innerHTML=c?'รหัสหน่วยบริการ <b>'+esc(c)+'</b> · รหัสผ่านเริ่มต้นคือ <b>hos'+esc(c)+'</b> (ถ้ายังไม่ได้เปลี่ยน) · ลืมรหัสผ่านติดต่อผู้ดูแลระบบของเขต'
+    :"รหัสผ่านเริ่มต้นของโรงพยาบาลคือ hos ตามด้วยรหัสหน่วยบริการ · ลืมรหัสผ่านติดต่อผู้ดูแลระบบของเขต";
+}
+function loginUsername(){ return LOGIN_ADMIN()?$("loginUser").value.trim():$("loginHosp").value; }
+$("loginProv").addEventListener("change",function(){ $("loginErr").hidden=true; loginProvChanged(); (LOGIN_ADMIN()?$("loginUser"):$("loginHosp")).focus(); });
+$("loginHosp").addEventListener("change",function(){ $("loginErr").hidden=true; loginHospChanged(); if($("loginHosp").value) $("loginPass").focus(); });
 function startApp(){
   $("view-login").hidden=true; $("loadError").hidden=true; $("loading").hidden=false;
   $("userName").textContent=USER.name; $("userRole").textContent=TYPE_LABEL[USER.type]+(USER.type==="จังหวัด"?" "+USER.province:"");
@@ -44,11 +84,13 @@ function startApp(){
 }
 $("loginForm").addEventListener("submit",function(e){
   e.preventDefault();
-  var u=$("loginUser").value.trim(), p=$("loginPass").value, err=$("loginErr");
-  if(!u||!p){ err.hidden=false; err.textContent="กรอกชื่อผู้ใช้และรหัสผ่าน"; return; }
+  var u=loginUsername(), p=$("loginPass").value, err=$("loginErr");
+  if(!u){ err.hidden=false; err.className="lerr"; err.textContent=LOGIN_ADMIN()?"กรอกชื่อผู้ใช้":($("loginProv").value?"เลือกโรงพยาบาล":"เลือกจังหวัดและโรงพยาบาล"); return; }
+  if(!p){ err.hidden=false; err.className="lerr"; err.textContent="กรอกรหัสผ่าน"; $("loginPass").focus(); return; }
   $("loginBtn").disabled=true; $("loginBtn").textContent="กำลังตรวจสอบ…"; err.hidden=true;
   api("/api/login",{username:u,password:p}).then(function(d){
     $("loginBtn").disabled=false; $("loginBtn").textContent="เข้าสู่ระบบ";
+    lsSet("sapd_prov",$("loginProv").value); lsSet("sapd_hosp",LOGIN_ADMIN()?"":$("loginHosp").value);
     USER=d.user; startApp();
   }).catch(function(ex){
     $("loginBtn").disabled=false; $("loginBtn").textContent="เข้าสู่ระบบ";

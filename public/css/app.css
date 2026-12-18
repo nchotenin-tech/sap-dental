@@ -224,7 +224,10 @@ details.cat>summary{padding:11px 14px}
 .loginbox{max-width:420px;margin:48px auto 24px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow);padding:26px 24px;display:flex;flex-direction:column;gap:14px}
 .loginbox h1{font-size:1.4rem}
 .loginbox .lsub{margin:-6px 0 4px;color:var(--muted);font-size:.88rem}
-.loginbox .field input{font-size:1rem;padding:11px 12px}
+.loginbox .field input,.loginbox .field select{font-size:1rem;padding:11px 12px}
+.loginbox .field select{border-radius:var(--r-sm);border:1px solid var(--border);background:var(--surface);width:100%;font-weight:600}
+.loginbox .field select:disabled{opacity:.55;background:var(--surface-2)}
+.loginbox .lhint b{color:var(--fg);font-weight:700}
 .loginbox .btn{width:100%;padding:12px}
 .loginbox .lhint{margin:0;font-size:.78rem;color:var(--muted)}
 .lerr{background:var(--bad-bg);color:var(--bad);border-radius:var(--r-sm);padding:9px 12px;font-size:.86rem;font-weight:600}

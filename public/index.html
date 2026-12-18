@@ -35,11 +35,13 @@
     <form class="loginbox" id="loginForm" autocomplete="on" novalidate>
       <h1>เข้าสู่ระบบ</h1>
       <p class="lsub">แบบประเมินตนเองศักยภาพบริการทันตกรรม (SAP) เขตสุขภาพที่ 9</p>
-      <label class="field" for="loginUser"><span>ชื่อผู้ใช้</span><input id="loginUser" name="username" autocomplete="username" inputmode="text" required></label>
+      <label class="field" for="loginProv"><span>จังหวัด</span><select id="loginProv"><option value="">กำลังโหลดรายชื่อ…</option></select></label>
+      <label class="field" id="loginHospWrap" for="loginHosp"><span>โรงพยาบาล</span><select id="loginHosp" disabled><option value="">เลือกจังหวัดก่อน</option></select></label>
+      <label class="field" id="loginUserWrap" for="loginUser" hidden><span>ชื่อผู้ใช้</span><input id="loginUser" name="username" autocomplete="username" inputmode="text" autocapitalize="off" spellcheck="false" placeholder="เช่น admin-r9"></label>
       <label class="field" for="loginPass"><span>รหัสผ่าน</span><input id="loginPass" name="password" type="password" autocomplete="current-password" required></label>
       <div class="lerr" id="loginErr" role="alert" hidden></div>
       <button class="btn btn-primary" id="loginBtn" type="submit">เข้าสู่ระบบ</button>
-      <p class="lhint">โรงพยาบาล: ชื่อผู้ใช้คือรหัสหน่วยบริการ (เช่น 10702) · รหัสผ่านเริ่มต้นคือ hos ตามด้วยรหัสหน่วยบริการ (เช่น hos10702) · ลืมรหัสผ่านติดต่อผู้ดูแลระบบของเขต</p>
+      <p class="lhint" id="loginHint">รหัสผ่านเริ่มต้นของโรงพยาบาลคือ hos ตามด้วยรหัสหน่วยบริการ · ลืมรหัสผ่านติดต่อผู้ดูแลระบบของเขต</p>
     </form>
   </section>
   <div class="pwbanner" id="pwBanner" hidden>บัญชีนี้ยังใช้รหัสผ่านเริ่มต้น ซึ่งคนที่รู้รหัสหน่วยบริการเดาได้ แนะนำให้ติดต่อผู้ดูแลระบบของเขตเพื่อตั้งรหัสผ่านใหม่</div>
