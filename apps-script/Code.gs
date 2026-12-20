@@ -81,8 +81,62 @@ function createApiKey() {
 function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu('SAP ทันตกรรม')
+    .addItem('นำเข้าข้อมูลทันตแพทย์เฉพาะทาง (DentPS CSV)', 'showImportDentps')
     .addItem('ตรวจสอบโครงสร้างชีต', 'checkStructure')
     .addToUi();
+}
+
+/* ------------------------------------------------- นำเข้า DentPS (เมนู) */
+
+var IMPORT_HTML_ = '<!DOCTYPE html><html><head><base target="_top"><style>' +
+  'body{font-family:Sarabun,Arial,sans-serif;font-size:14px;margin:4px 2px;color:#15282e}' +
+  'p{margin:0 0 10px}.s{color:#5b7079;font-size:12px}button{background:#0e7490;color:#fff;border:0;border-radius:8px;padding:9px 16px;font-size:14px;cursor:pointer}' +
+  'button[disabled]{opacity:.5}#msg{margin-top:12px;white-space:pre-line}.ok{color:#157a3d}.err{color:#b4212a}</style></head><body>' +
+  '<p>เลือกไฟล์ <b>hospital-specialist-summary.csv</b> ที่ส่งออกจาก DentPS<br><span class="s">ข้อมูลในชีต "' + SHEET.SPEC + '" จะถูกแทนที่ทั้งหมด · วันที่ของข้อมูลใช้วันที่แก้ไขล่าสุดของไฟล์</span></p>' +
+  '<input type="file" id="f" accept=".csv,text/csv"><p style="margin-top:14px"><button id="b" disabled>นำเข้า</button></p><div id="msg"></div>' +
+  '<script>var f=document.getElementById("f"),b=document.getElementById("b"),m=document.getElementById("msg");' +
+  'f.onchange=function(){b.disabled=!f.files.length;m.textContent="";};' +
+  'b.onclick=function(){var file=f.files[0];if(!file)return;b.disabled=true;m.className="";m.textContent="กำลังนำเข้า…";' +
+  'var r=new FileReader();r.onload=function(){google.script.run.withSuccessHandler(function(t){m.className="ok";m.textContent=t;})' +
+  '.withFailureHandler(function(e){m.className="err";m.textContent="นำเข้าไม่สำเร็จ: "+(e&&e.message?e.message:e);b.disabled=false;})' +
+  '.importDentps(r.result,file.lastModified||0);};r.readAsText(file,"UTF-8");};</script></body></html>';
+
+function showImportDentps() {
+  SpreadsheetApp.getUi().showModalDialog(
+    HtmlService.createHtmlOutput(IMPORT_HTML_).setWidth(460).setHeight(280), 'นำเข้าข้อมูลทันตแพทย์เฉพาะทาง (DentPS)');
+}
+
+/**
+ * แทนที่ชีต "ทันตแพทย์เฉพาะทาง" ด้วยเนื้อหา CSV (เรียกจากหน้าต่างนำเข้า)
+ * fileTime = วันที่แก้ไขล่าสุดของไฟล์ (ms) ใช้เป็นวันที่ของข้อมูลในคอลัมน์ asof
+ */
+function importDentps(csvText, fileTime) {
+  var rows = Utilities.parseCsv(String(csvText || '').replace(/^\uFEFF/, ''))
+    .filter(function (r) { return r.some(function (v) { return String(v).trim() !== ''; }); });
+  if (rows.length < 2) throw new Error('ไฟล์ไม่มีข้อมูล');
+  var head = rows[0].map(function (h) { return String(h).trim().toLowerCase(); });
+  ['hcode', 'specname', 'amountvalue'].forEach(function (c) {
+    if (head.indexOf(c) < 0) throw new Error('ไม่พบคอลัมน์ ' + c + ' (ต้องเป็นไฟล์ hospital-specialist-summary.csv)');
+  });
+  var width = head.length, a = head.indexOf('asof');
+  if (a < 0) { rows[0].push('asof'); a = width; width++; }
+  var asof = Utilities.formatDate(fileTime ? new Date(Number(fileTime)) : new Date(), 'Asia/Bangkok', 'yyyy-MM-dd');
+  rows = rows.map(function (r, i) {
+    var out = r.slice(0, width); while (out.length < width) out.push('');
+    if (i > 0) out[a] = i === 1 ? asof : '';
+    return out;
+  });
+  var ss = ss_(), sh = ss.getSheetByName(SHEET.SPEC) || ss.insertSheet(SHEET.SPEC);
+  sh.clearContents();
+  sh.getRange(1, head.indexOf('hcode') + 1, rows.length, 1).setNumberFormat('@');
+  sh.getRange(1, 1, rows.length, width).setValues(rows);
+
+  var all = {}; loadMaster_().hospitals.forEach(function (h) { all[h.code] = true; });
+  var sp = loadSpecialists_(all), n = 0;
+  Object.keys(sp.rows || {}).forEach(function (k) { sp.rows[k].forEach(function (r) { n += r.n; }); });
+  return 'นำเข้าแล้ว ' + (rows.length - 1) + ' แถว · ข้อมูล ณ ' + asof +
+    '\nตรงกับ รพ. ในระบบ ' + Object.keys(sp.rows || {}).length + ' แห่ง รวม ' + n + ' คน' +
+    '\nเปิดหน้าเว็บแล้วกด "โหลดข้อมูลล่าสุด" เพื่อดูผล';
 }
 
 /* ------------------------------------------------------------- sheet helpers */

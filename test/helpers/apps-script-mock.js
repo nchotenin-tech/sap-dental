@@ -13,6 +13,7 @@ class Sheet {
   getLastRow() { for (let i = this.d.length - 1; i >= 0; i--) if (this.d[i].some(v => v !== '' && v != null)) return i + 1; return 0; }
   getLastColumn() { return Math.max(0, ...this.d.map(r => r.length)); }
   getMaxRows() { return 1000; }
+  clearContents() { this.d = []; return this; }
   getRange(r, c, nr = 1, nc = 1) { return new Range(this, r, c, nr, nc); }
 }
 class Range {
@@ -45,7 +46,8 @@ const CRIT = [['S', 0, 7, 2, 0, 0], ['S+', 1, 7, 0, 2, 0], ['A', 2, 2, 0, 4, 0],
 
 function gasGlobals(sheets, props, extra = {}) {
   return vm.createContext({
-    SpreadsheetApp: { openById: () => ({ getSheetByName: n => sheets[n] || null }), getActiveSpreadsheet: () => ({ getSheetByName: n => sheets[n] || null }), getUi: () => ({}) },
+    SpreadsheetApp: (() => { const ss = { getSheetByName: n => sheets[n] || null, insertSheet: n => (sheets[n] = new Sheet([])) };
+      return { openById: () => ss, getActiveSpreadsheet: () => ss, getUi: () => ({}) }; })(),
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {}, tryLock() { return true; } }) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; } }) },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: s => ({ setMimeType() { return this; }, getContent: () => s }) },
@@ -54,7 +56,12 @@ function gasGlobals(sheets, props, extra = {}) {
       DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },
       // เหมือน Apps Script: คืน byte แบบมีเครื่องหมาย (-128..127)
       computeDigest: (alg, v) => Array.from(nodeCrypto.createHash(alg).update(String(v), 'utf8').digest()).map(b => (b > 127 ? b - 256 : b)),
-      formatDate: d => d.toISOString()
+      formatDate: (d, tz, fmt) => fmt === 'yyyy-MM-dd' ? new Date(d.getTime() + 7 * 3600e3).toISOString().slice(0, 10) : d.toISOString(),
+      parseCsv: text => text.split(/\r?\n/).map(l => { const out = []; let cur = '', q = false;
+        for (let i = 0; i < l.length; i++) { const c = l[i];
+          if (q) { if (c === '"' && l[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; }
+          else if (c === '"') q = true; else if (c === ',') { out.push(cur); cur = ''; } else cur += c; }
+        out.push(cur); return out; })
     },
     Logger: { log() {} },
     Date, JSON, Math, Object, Array, String, Number, Error, isFinite,

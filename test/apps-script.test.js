@@ -128,3 +128,19 @@ test('ทันตแพทย์เฉพาะทางจาก DentPS: ไ�
   const mine = as.post({ action: 'init', key: 'test-key', auth: hosp('10884') }).data;
   assert.deepEqual(Object.keys(mine.specialists), ['10884']);
 });
+
+test('นำเข้า DentPS CSV จากเมนู: แทนที่ชีต ใส่วันที่ของข้อมูล และตรวจคอลัมน์', () => {
+  const as = createAppsScript();
+  const csv = '\uFEFFhcode,hname,region,pvcode,pvname,splevel,edu_level,psstatus,specname,amountvalue,is_board\r\n' +
+    '10702,รพ.ชัยภูมิ,9,36,36-ชัยภูมิ,A,Resident,ปฏิบัติงานอยู่,ทันตกรรมจัดฟัน,2,1\r\n' +
+    '10884,"รพ.x, y",9,30,30-นครราชสีมา,F2,ปริญญาโท,ปฏิบัติงานอยู่,ทันตกรรมเด็ก,1,\r\n';
+  const msg = as.ctx.importDentps(csv, Date.UTC(2026, 11, 20, 8, 0));
+  assert.match(msg, /นำเข้าแล้ว 2 แถว · ข้อมูล ณ 2026-12-20/);
+  assert.match(msg, /2 แห่ง รวม 3 คน/);
+  const d = as.post({ action: 'init', key: 'test-key', auth: region }).data;
+  assert.equal(d.specialistsAsOf, '2026-12-20');
+  assert.equal(d.specialists['10884'][0].b, 0);
+  as.ctx.importDentps(csv.split('\r\n').slice(0, 2).join('\n'), 0);       // นำเข้าซ้ำต้องแทนที่ ไม่ต่อท้าย
+  assert.deepEqual(Object.keys(as.post({ action: 'init', key: 'test-key', auth: region }).data.specialists), ['10702']);
+  assert.throws(() => as.ctx.importDentps('a,b\n1,2', 0), /hcode/);
+});
