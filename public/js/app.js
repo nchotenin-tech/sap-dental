@@ -27,7 +27,7 @@ function api(path,body){
 var TYPE_LABEL={"รพ.":"โรงพยาบาล","จังหวัด":"ผู้ดูแลจังหวัด","เขต":"ผู้ดูแลเขต"};
 function showLogin(msg){
   USER=null; DATA=null; work={}; cur=null; openState={};
-  ["assess","dash","ref"].forEach(function(v){ $("view-"+v).hidden=true; });
+  VIEWS.forEach(function(v){ $("view-"+v).hidden=true; }); $("adminBar").hidden=true;
   $("tabs").hidden=true; $("userBox").hidden=true; $("pwBanner").hidden=true; $("roBanner").hidden=true;
   $("loading").hidden=true; $("loadError").hidden=true;
   $("view-login").hidden=false;
@@ -131,12 +131,12 @@ function boot(d,keepWork){
   var first=!cur;
   if(!cur || !H_BY[cur]){ var saved=null; try{ saved=localStorage.getItem("sap-last-hosp"); }catch(e){} cur=(saved&&H_BY[saved])?saved:d.hospitals[0].code; }
   $("loading").hidden=true; $("tabs").hidden=false;
-  $("tab-dash").hidden=CAN_EDIT;                       // โรงพยาบาลเห็นเฉพาะของตัวเอง ไม่มีหน้าภาพรวม
+  ADMIN_VIEWS.forEach(function(v){ $("tab-"+v).hidden=CAN_EDIT; });   // โรงพยาบาลเห็นเฉพาะของตัวเอง ไม่มีหน้าภาพรวม
   $("roBanner").hidden=CAN_EDIT;
   $("hospSel").disabled=d.hospitals.length<2;
   renderSel(); fillFilters(); renderRule();
   $("loadedAt").textContent="ข้อมูล ณ "+fmtTime(d.loadedAt);
-  go(first?(CAN_EDIT?"assess":"dash"):(currentView()||"assess"));
+  go(first?(CAN_EDIT?"assess":"kpi"):(currentView()||"assess"));
 }
 
 /* ---------------- evaluation wrapper ---------------- */
@@ -218,13 +218,13 @@ function renderAssess(){
   var cr=DATA.criteria[ti], req=[];
   if(cr.total) req.push("ทันตแพทย์ "+cr.total+" คนขึ้นไป"); if(cr.post) req.push("หลังปริญญา "+cr.post+" คน"); if(cr.board) req.push("board "+cr.board+" สาขา");
   $("dentCard").innerHTML='<span class="cat-name">ทันตแพทย์ <span style="color:var(--bad)">*</span></span><p>นับรวม part-time และผู้ลาศึกษาต่อ · หลังปริญญา = หลักสูตร 4 เดือนขึ้นไปถึงทันตแพทย์ประจำบ้านที่ยังไม่ได้ board · board = วุฒิบัตร/อนุมัติบัตร · ไม่มีให้ใส่ 0 · เกณฑ์ระดับ '+LV[ti]+': <b>'+req.join(", ")+'</b></p>'+
-    '<div class="grid3">'+numField("total","ทันตแพทย์ทั้งหมด (คน)",w.total)+numField("post","หลังปริญญา (คน)",w.post)+numField("board","board (สาขา)",w.board)+'</div>';
+    '<div class="grid3">'+numField("total","ทันตแพทย์ทั้งหมด (คน)",w.total)+numField("post","หลังปริญญา (คน)",w.post)+numField("board","board (สาขา)",w.board)+'</div>'+dentpsHint(h);
   $("whoCard").innerHTML='<span class="cat-name">ผู้ประเมิน</span><p>ผู้รับผิดชอบงานทันตกรรมของ รพ. เป็นผู้ยืนยันผล</p><div class="grid3">'+
     txtField("assessor","ชื่อ-สกุล",w.assessor,true)+txtField("position","ตำแหน่ง",w.position)+'</div>';
   if(!CAN_EDIT) document.querySelectorAll("#dentCard input,#whoCard input").forEach(function(i){ i.disabled=true; });
   document.querySelector(".savebar").hidden=!CAN_EDIT;
   ["total","post","board"].forEach(function(f){ $("f_"+f).addEventListener("input",function(e){ var v=e.target.value; work[cur][f]=v===""?null:Math.max(0,parseInt(v,10)||0); markDirty(); renderResult(); }); });
-  ["assessor","position"].forEach(function(f){ $("f_"+f).addEventListener("input",function(e){ work[cur][f]=e.target.value; markDirty(); }); });
+  ["assessor","position"].forEach(function(f){ $("f_"+f).addEventListener("input",function(e){ work[cur][f]=e.target.value; markDirty(); renderResult(); }); });
   renderSaved(); renderResult();
 }
 function numField(f,label,v){ return '<label class="field" for="f_'+f+'">'+label+' <input type="number" inputmode="numeric" min="0" id="f_'+f+'" value="'+(v==null?"":v)+'"></label>'; }
@@ -264,6 +264,8 @@ function save(status){
   if(status==="ยืนยันแล้ว"){
     if(w.total==null||w.post==null||w.board==null){ toast("กรอกจำนวนทันตแพทย์ให้ครบ 3 ช่องก่อนยืนยัน (ไม่มีให้ใส่ 0)",true); $("f_total").focus(); return; }
     if(!String(w.assessor||"").trim()){ toast("กรอกชื่อผู้ประเมินก่อนยืนยัน",true); $("f_assessor").focus(); return; }
+    var errs=workQuality(h,w,evalHosp(h)).filter(function(f){ return f.sev==="error"; });
+    if(errs.length){ toast("แก้ข้อมูลก่อนยืนยัน: "+errs[0].msg,true); return; }
   }
   saving=true; $("draftBtn").disabled=$("confirmBtn").disabled=true;
   $("savedAt").className="savedat"; $("savedAt").textContent="กำลังบันทึกลง Google Sheet…";
@@ -299,6 +301,7 @@ function renderResult(){
     row("สาขาหลัก "+res.mainTotal+" สาขา",res.mainCapable===res.mainTotal,res.mainCapable===res.mainTotal?"ครบ "+res.mainTotal+"/"+res.mainTotal:"ผ่าน "+res.mainCapable+"/"+res.mainTotal+" สาขา")+
     row("งานเฉพาะทางอื่น",res.otherPass,"ผ่าน "+res.otherSat+" สาขา (ต้อง ≥ "+res.otherMin+")")+
     row("ทันตแพทย์",res.dentPass,res.dentPass?"ผ่าน":"ยังไม่ถึงเกณฑ์")+'</div>';
+  html+=qualityBox(h,work[cur],res);
   var li=function(id){ var it=ITEM_BY_ID[id]; return '<li><span class="lvb">'+LV[it.lv]+'</span><span class="t">'+esc(it.text)+'<small>'+esc(it.catName)+'</small></span></li>'; };
   var mustFix=res.blocking.filter(function(id){ var k=ITEM_BY_ID[id].group; return k==="ปฐมภูมิ"||k==="สาขาหลัก"; });
   html+='<div class="gaps">';
@@ -388,11 +391,11 @@ function buildTSV(){
   });
   return lines.join("\n");
 }
-$("copyBtn").addEventListener("click",function(){
-  var txt=buildTSV(), fb=$("copyFallback");
-  var showBox=function(){ fb.innerHTML='<p style="font-size:.82rem;color:var(--muted);margin:0">คัดลอกอัตโนมัติไม่ได้ เลือกข้อความด้านล่างแล้วกด Ctrl+C</p><textarea class="copybox" id="copyArea" readonly></textarea>'; var a=$("copyArea"); a.value=txt; a.focus(); a.select(); };
-  try{ navigator.clipboard.writeText(txt).then(function(){ fb.innerHTML=""; toast("คัดลอกแล้ว วางใน Excel ได้เลย"); },showBox); }catch(e){ showBox(); }
-});
+function copyText(txt,fb,okMsg){
+  var showBox=function(){ fb.innerHTML='<p style="font-size:.82rem;color:var(--muted);margin:0">คัดลอกอัตโนมัติไม่ได้ เลือกข้อความด้านล่างแล้วกด Ctrl+C</p><textarea class="copybox" readonly></textarea>'; var a=fb.querySelector("textarea"); a.value=txt; a.focus(); a.select(); };
+  try{ navigator.clipboard.writeText(txt).then(function(){ fb.innerHTML=""; toast(okMsg); },showBox); }catch(e){ showBox(); }
+}
+$("copyBtn").addEventListener("click",function(){ copyText(buildTSV(),$("copyFallback"),"คัดลอกแล้ว วางใน Excel ได้เลย"); });
 $("reloadBtn").addEventListener("click",function(){ $("reloadBtn").disabled=true; api("/api/init").then(function(d){ $("reloadBtn").disabled=false; boot(d,true); toast("โหลดข้อมูลล่าสุดแล้ว"); }).catch(function(e){ $("reloadBtn").disabled=false; toast("โหลดไม่สำเร็จ: "+(e&&e.message?e.message:e),true); }); });
 function fillFilters(){
   var c=$("fCat").value||"all", l=$("fLv").value||"all", pv=$("fProv").value||"all", provs=provinces();
@@ -403,7 +406,487 @@ function fillFilters(){
   $("fLv").innerHTML='<option value="all">ทุกระดับ</option>'+LV.map(function(x,i){return '<option value="'+i+'">งานระดับ '+x+'</option>';}).join("");
   $("fCat").value=c; $("fLv").value=l;
 }
-["fCat","fLv","fBlock","fProv"].forEach(function(id){ $(id).addEventListener("change",renderDash); });
+["fCat","fLv","fBlock"].forEach(function(id){ $(id).addEventListener("change",renderDash); });
+$("fProv").addEventListener("change",function(){ go(currentView()); });
+
+/* ---------------- admin: Dashboard / การส่งข้อมูล / คุณภาพข้อมูล ---------------- */
+var ADMIN_VIEWS=["kpi","submit","quality","wf","dash"];
+function pct(a,b){ return b?Math.round(a/b*100)+"%":"–"; }
+function tipAttr(html){ return ' data-tip="'+esc(html)+'"'; }
+function emptyMini(t){ return '<div class="empty-mini">'+t+'</div>'; }
+function stateOf(h){ var r=DATA.records[h.code]; return !r?"none":(r.status==="ยืนยันแล้ว"?"done":"draft"); }
+function nameList(hs){ var n=hs.map(function(h){return h.name;}); return n.length>14?n.slice(0,14).join(", ")+" และอีก "+(n.length-14)+" แห่ง":n.join(", "); }
+function savedQuality(h,e){ return e?sapQuality(h,e.rec,DATA.items,DATA.criteria,e,wfOf(h)):[]; }
+function workQuality(h,w,res){
+  return sapQuality(h,{ticks:Object.keys(w.ticks),total:w.total,post:w.post,board:w.board,assessor:w.assessor,position:w.position},DATA.items,DATA.criteria,res,wfOf(h));
+}
+function qli(f){ return '<li class="q-'+f.sev+'"><span class="sevp">'+QUALITY_SEV[f.sev]+'</span><span>'+esc(f.msg)+'</span></li>'; }
+function qualityBox(h,w,res){
+  if(res.status==="none") return "";
+  var f=workQuality(h,w,res);
+  if(!f.length) return "";
+  return '<div class="qbox"><h4>'+(CAN_EDIT?"ตรวจข้อมูลก่อนยืนยัน":"ข้อควรตรวจ")+'</h4><ul class="qflags">'+f.map(qli).join("")+'</ul>'+
+    (CAN_EDIT?'<p class="hint">ถ้าตรวจแล้วข้อมูลถูกต้อง ยืนยันได้ตามปกติ ยกเว้นรายการ "ผิดพลาด" ต้องแก้ก่อน</p>':'')+'</div>';
+}
+/* จัดกลุ่มตามจังหวัด ถ้าเห็นจังหวัดเดียวจัดตามระดับ รพ. */
+function groupsOf(HS){
+  var byProv=provinces().length>1 && ($("fProv").value||"all")==="all";
+  var key=byProv?function(h){return h.province;}:function(h){return h.hosLevel||"-";};
+  var map={}, list=[], LVL=["A","S","M1","M2","F1","F2","F3"];
+  HS.forEach(function(h){ var k=key(h); if(!map[k]){ map[k]={name:k,hs:[]}; list.push(map[k]); } map[k].hs.push(h); });
+  list.sort(byProv?function(a,b){ return a.name.localeCompare(b.name,"th"); }
+    :function(a,b){ var ia=LVL.indexOf(a.name), ib=LVL.indexOf(b.name); return (ia<0?99:ia)-(ib<0?99:ib); });
+  return { by:byProv?"จังหวัด":"ระดับ รพ.", label:function(g){ return byProv?"จ."+g.name:"ระดับ "+g.name; }, list:list };
+}
+/* แถบซ้อน 100%: segs=[{key,label,cls}] rows=[{label,n,counts,lists,total,right}] */
+function stackLegend(segs){ return '<div class="slegend">'+segs.map(function(s){ return '<span><i class="sw '+s.cls+'"></i>'+s.label+'</span>'; }).join("")+'</div>'; }
+function stackRows(segs,rows){
+  return '<div class="srows">'+rows.map(function(r){
+    var bar=segs.map(function(s){
+      var hs=r.lists[s.key], n=hs.length; if(!n) return "";
+      var p=n/r.n*100;
+      return '<div class="seg '+s.cls+'" style="flex-grow:'+n+'"'+tipAttr('<b>'+esc(r.label)+' · '+s.label+' '+n+' รพ. ('+Math.round(p)+'%)</b><br><small>'+esc(nameList(hs))+'</small>')+'>'+(p>=8?n:"")+'</div>';
+    }).join("");
+    return '<div class="srow'+(r.total?" total":"")+'"><div class="sl" title="'+esc(r.label)+'">'+esc(r.label)+' <small>('+r.n+')</small></div><div class="sbar">'+bar+'</div><div class="sr">'+r.right+'</div></div>';
+  }).join("")+'</div>';
+}
+function splitRows(G,HS,classify,keys,right){
+  var mk=function(label,hs,total){ var lists={}; keys.forEach(function(k){ lists[k]=[]; }); hs.forEach(function(h){ lists[classify(h)].push(h); });
+    return {label:label,n:hs.length,lists:lists,total:total,right:right(lists,hs)}; };
+  var rows=G.list.map(function(g){ return mk(G.label(g),g.hs); });
+  if(G.list.length>1) rows.push(mk("รวม",HS,true));
+  return rows;
+}
+
+/* ---------- Dashboard ---------- */
+function renderKpi(){
+  var HS=dashHospitals(), ev={}; HS.forEach(function(h){ ev[h.code]=savedEval(h); });
+  var done=HS.filter(function(h){ return stateOf(h)==="done"; });
+  var pass=done.filter(function(h){ return ev[h.code].pass; });
+  var flagged=done.filter(function(h){ return savedQuality(h,ev[h.code]).some(function(f){ return f.sev!=="info"; }); });
+  $("kpiTiles").innerHTML=
+    tile("all",done.length+'<small> / '+HS.length+'</small>',"รพ. ยืนยันผลแล้ว ("+pct(done.length,HS.length)+")")+
+    tile("ok",pass.length,"ผ่านเกณฑ์ระดับเป้าหมาย ("+pct(pass.length,done.length)+" ของที่ยืนยัน)")+
+    tile("bad",done.length-pass.length,"ยังไม่ผ่าน ต้องพัฒนา")+
+    tile("warn",flagged.length,"มีข้อมูลควรตรวจทาน");
+  var G=groupsOf(HS);
+  var segs=[{key:"pass",label:"ผ่าน",cls:"s-ok"},{key:"fail",label:"ยังไม่ผ่าน",cls:"s-bad"},{key:"draft",label:"ร่าง",cls:"s-draft"},{key:"none",label:"ยังไม่ประเมิน",cls:"s-none"}];
+  var rows=splitRows(G,HS,function(h){ var s=stateOf(h); return s==="done"?(ev[h.code].pass?"pass":"fail"):s; },["pass","fail","draft","none"],
+    function(l){ var d=l.pass.length+l.fail.length; return 'ผ่าน '+l.pass.length+'/'+d+(d?' ('+pct(l.pass.length,d)+')':''); });
+  $("kStatusTitle").textContent="ผลการประเมินราย"+G.by;
+  var tot=rows.filter(function(r){ return r.total; })[0];
+  rows=rows.filter(function(r){ return !r.total; });
+  $("kStatus").innerHTML=stackLegend(segs)+colChart(segs,rows)+(tot?'<p class="knote">รวม '+tot.n+' รพ.: '+segs.map(function(sg){ return sg.label+' '+tot.lists[sg.key].length; }).join(" · ")+'</p>':'');
+  $("kMatrix").innerHTML=matrixHtml(done,ev);
+  $("kDent").innerHTML=dentHtml(done,ev,G);
+  $("kCats").innerHTML=catHtml(done,ev);
+}
+function matrixHtml(done,ev){
+  if(!done.length) return emptyMini("ยังไม่มี รพ. ที่ยืนยันผล");
+  var cols=[-1]; LV.forEach(function(_,i){ cols.push(i); });
+  var cell={}, max=0;
+  done.forEach(function(h){ var k=h.tgt+"|"+ev[h.code].achieved; (cell[k]=cell[k]||[]).push(h); max=Math.max(max,cell[k].length); });
+  var tgts=[]; for(var i=LV.length-1;i>=0;i--) if(done.some(function(h){ return h.tgt===i; })) tgts.push(i);
+  var lvName=function(c){ return c<0?"ต่ำกว่า S":LV[c]; };
+  var t='<div class="tablewrap"><table class="mtx"><thead><tr><th>เป้าหมาย</th>'+cols.map(function(c){ return '<th>'+lvName(c)+'</th>'; }).join("")+'<th>รวม</th></tr></thead><tbody>';
+  tgts.forEach(function(ti){
+    t+='<tr><th><span class="lvb">'+LV[ti]+'</span></th>';
+    cols.forEach(function(c){
+      if(c>ti){ t+='<td class="na"></td>'; return; }
+      var hs=cell[ti+"|"+c]||[], n=hs.length, a=n?Math.round(16+64*n/max):0;
+      t+='<td class="'+(c===ti?"hit":"")+(a>50?" dk":"")+'"'+(n?' style="background:color-mix(in srgb,var(--primary) '+a+'%,var(--surface))"'+
+        tipAttr('<b>เป้าหมาย '+LV[ti]+' · ผ่านจริง '+lvName(c)+' · '+n+' รพ.</b><br><small>'+esc(nameList(hs))+'</small>'):'')+'>'+(n||"")+'</td>';
+    });
+    t+='<td class="tot">'+done.filter(function(h){ return h.tgt===ti; }).length+'</td></tr>';
+  });
+  var hit=done.filter(function(h){ return ev[h.code].achieved===h.tgt; }).length;
+  return t+'</tbody></table></div><p class="knote">ผ่านตรงเป้าหมาย '+hit+' จาก '+done.length+' รพ. ('+pct(hit,done.length)+') · ช่องลายทาง = ผ่านเกินเป้าหมายไม่ได้ เพราะประเมินถึงระดับเป้าหมายเท่านั้น</p>';
+}
+function sumOf(hs,f){ return hs.reduce(function(s,h){ return s+(Number(DATA.records[h.code][f])||0); },0); }
+function dentHtml(done,ev,G){
+  if(!done.length) return emptyMini("ยังไม่มี รพ. ที่ยืนยันผล");
+  var short={total:[],post:[],board:[]}, ok=0;
+  done.forEach(function(h){ var r=ev[h.code].rec, cr=DATA.criteria[h.tgt];
+    if(ev[h.code].dentPass) ok++;
+    if((Number(r.total)||0)<cr.total) short.total.push(h);
+    if((Number(r.post)||0)<cr.post) short.post.push(h);
+    if((Number(r.board)||0)<cr.board) short.board.push(h); });
+  var bar=function(lbl,hs){ var p=Math.round(hs.length/done.length*100);
+    return '<div class="cbar"'+(hs.length?tipAttr('<b>'+lbl+' '+hs.length+' รพ.</b><br><small>'+esc(nameList(hs))+'</small>'):'')+'><span class="cn">'+lbl+'</span><div class="track"><div class="fill bad" style="width:'+p+'%"></div></div><span class="cv"><b>'+hs.length+'</b> รพ.</span></div>'; };
+  var h='<p class="kstat">ผ่านเกณฑ์ทันตแพทย์ <b>'+ok+'</b> จาก '+done.length+' รพ. ('+pct(ok,done.length)+')</p><div class="cbars">'+
+    bar("ทันตแพทย์รวมไม่ถึง",short.total)+bar("หลังปริญญาไม่ถึง",short.post)+bar("board ไม่ถึง",short.board)+'</div>';
+  var rows=G.list.map(function(g){ var d=g.hs.filter(function(x){ return stateOf(x)==="done"; }); return [G.label(g),d.length+"/"+g.hs.length,sumOf(d,"total"),sumOf(d,"post"),sumOf(d,"board")]; });
+  if(G.list.length>1) rows.push(["รวม",done.length+"/"+dashHospitals().length,sumOf(done,"total"),sumOf(done,"post"),sumOf(done,"board")]);
+  h+='<div class="tablewrap" style="margin-top:14px"><table class="small"><thead><tr><th>'+G.by+'</th><th class="num">ยืนยันแล้ว</th><th class="num">ทันตแพทย์ (คน)</th><th class="num">หลังปริญญา (คน)</th><th class="num">board (สาขา)</th></tr></thead><tbody>'+
+    rows.map(function(r,i){ var b=G.list.length>1&&i===rows.length-1; return '<tr>'+r.map(function(v,j){ return '<td class="'+(j?"num":"")+'">'+(b?"<b>"+esc(v)+"</b>":esc(v))+'</td>'; }).join("")+'</tr>'; }).join("")+
+    '</tbody></table></div><p class="knote">ผลรวมนับเฉพาะ รพ. ที่ยืนยันผลแล้ว</p>';
+  return h;
+}
+/* กราฟแท่งแนวตั้งซ้อน: rows=[{label,n,lists,right}] */
+function niceStep(max){ var raw=Math.max(1,max/4), p=Math.pow(10,Math.floor(Math.log10(raw))), f=raw/p; return (f<=1?1:f<=2?2:f<=5?5:10)*p; }
+function colChart(segs,rows){
+  var max=Math.max.apply(null,rows.map(function(r){ return r.n; }).concat([1])), step=niceStep(max), top=Math.ceil(max/step)*step;
+  var grid=""; for(var t=0;t<=top;t+=step) grid+='<div class="vgl" style="bottom:'+(t/top*100)+'%"><span>'+t+'</span></div>';
+  var cols=rows.map(function(r){
+    var p=r.n/top*100, parts=segs.filter(function(s){ return r.lists[s.key].length; }).length;
+    var stack=segs.map(function(s){
+      var hs=r.lists[s.key], n=hs.length; if(!n) return "";
+      return '<div class="vseg '+s.cls+'" style="flex-grow:'+n+'"'+tipAttr('<b>'+esc(r.label)+' · '+s.label+' '+n+' รพ. ('+Math.round(n/r.n*100)+'%)</b><br><small>'+esc(nameList(hs))+'</small>')+'>'+(parts>1&&n/top>=0.06?n:"")+'</div>';
+    }).join("");
+    return '<div class="vcol"><div class="vtot" style="bottom:'+p+'%">'+r.n+'</div><div class="vstack" style="height:'+p+'%">'+stack+'</div></div>';
+  }).join("");
+  var xs=rows.map(function(r){ return '<div class="vx"><b>'+esc(r.label)+'</b><small>'+r.right+'</small></div>'; }).join("");
+  return '<div class="vchart"><div class="vplot">'+grid+'<div class="vcols">'+cols+'</div></div><div class="vxs">'+xs+'</div></div>';
+}
+
+/* ศักยภาพรายสาขา: แยก สาขาหลัก / สาขารอง / ปฐมภูมิ + radar */
+var CAT_GROUPS=[
+  {g:"main",name:"สาขาหลัก",note:"ต้องทำได้ครบทุกงานทั้ง 4 สาขาจึงผ่านเกณฑ์"},
+  {g:"other",name:"สาขารอง (งานเฉพาะทางอื่น)",note:"ต้องทำได้ครบตามจำนวนสาขาขั้นต่ำของแต่ละระดับ"},
+  {g:"base",name:"ทันตกรรมปฐมภูมิ",note:"บริการพื้นฐาน ต้องทำได้ครบทุกระดับ"}
+];
+var SERIES_COLORS=["var(--ser-1)","var(--ser-2)","var(--ser-3)","var(--ser-4)"];
+function shortCat(n){
+  var map={"ศัลยศาสตร์":"ศัลยศาสตร์ช่องปาก","ปริทันต์":"ปริทันต์","ผู้สูงอายุ":"ผู้สูงอายุ/พิเศษ","ประดิษฐ์":"ใส่ฟัน","คลองราก":"รักษาคลองรากฟัน"};
+  for(var k in map) if(n.indexOf(k)>=0) return map[k];
+  return n.replace(/\s*\(.*\)/,"").replace(/^ทันตกรรม/,"").replace(/^สำหรับ/,"");
+}
+function catStat(hs,ev,c){
+  var elig=hs.filter(function(h){ return ev[h.code].perCat[c.cat].shown>0; });
+  var cant=elig.filter(function(h){ return !ev[h.code].perCat[c.cat].capable; });
+  return {elig:elig.length,cap:elig.length-cant.length,cant:cant,p:elig.length?(elig.length-cant.length)/elig.length:null};
+}
+function catBar(c,st){
+  var p=Math.round(st.p*100);
+  return '<div class="cbar"'+tipAttr('<b>'+esc(c.n)+' · ทำได้ครบ '+st.cap+' จาก '+st.elig+' รพ.</b>'+(st.cant.length?'<br><small>ยังทำไม่ครบ: '+esc(nameList(st.cant))+'</small>':''))+'>'+
+    '<span class="cn">'+specIcon(c.cat,"spec-ic xs")+'<span>'+c.cat+'. '+esc(c.n)+'</span></span>'+
+    '<div class="track"><div class="fill" style="width:'+p+'%"></div></div><span class="cv"><b>'+p+'%</b> '+st.cap+'/'+st.elig+'</span></div>';
+}
+/* series=[{name,color,vals:[{c,st}]}] */
+function radarSvg(title,cats,series){
+  if(cats.length<3) return "";
+  var W=380,H=330,cx=W/2,cy=H/2+6,R=108,n=cats.length;
+  var ang=function(i){ return -Math.PI/2+i*2*Math.PI/n; };
+  var pt=function(i,v){ return [cx+Math.cos(ang(i))*R*v, cy+Math.sin(ang(i))*R*v]; };
+  var s='<svg class="radar" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(title)+'">';
+  [0.25,0.5,0.75,1].forEach(function(f){
+    s+='<polygon class="ring" points="'+cats.map(function(_,i){ return pt(i,f).join(","); }).join(" ")+'"/>';
+  });
+  [50,100].forEach(function(v){ var q=pt(0,v/100); s+='<text class="rt" x="'+(q[0]+4)+'" y="'+(q[1]+11)+'">'+v+'%</text>'; });
+  cats.forEach(function(c,i){
+    var e=pt(i,1), l=pt(i,1.2), cos=Math.cos(ang(i));
+    s+='<line class="spoke" x1="'+cx+'" y1="'+cy+'" x2="'+e[0]+'" y2="'+e[1]+'"/>';
+    s+='<text class="rl" x="'+l[0]+'" y="'+(l[1]+4)+'" text-anchor="'+(Math.abs(cos)<0.2?"middle":(cos>0?"start":"end"))+'">'+c.cat+'. '+esc(shortCat(c.n))+'</text>';
+  });
+  series.forEach(function(se){
+    s+='<polygon class="area" style="fill:'+se.color+';stroke:'+se.color+'" points="'+se.vals.map(function(v,i){ return pt(i,v.st.p||0).join(","); }).join(" ")+'"/>';
+  });
+  series.forEach(function(se){
+    se.vals.forEach(function(v,i){ var q=pt(i,v.st.p||0);
+      var tip='<b>'+esc(se.name)+' · '+esc(v.c.n)+'</b><br>'+(v.st.elig?'ทำได้ครบ '+Math.round(v.st.p*100)+'% ('+v.st.cap+'/'+v.st.elig+' รพ.)':'ยังไม่มี รพ. ที่ยืนยันผล');
+      s+='<circle class="rhit" cx="'+q[0]+'" cy="'+q[1]+'" r="10"'+tipAttr(tip)+'/><circle class="rdot" cx="'+q[0]+'" cy="'+q[1]+'" r="3.5" style="fill:'+se.color+'"/>';
+    });
+  });
+  return s+'</svg>';
+}
+function catHtml(done,ev){
+  if(!done.length) return emptyMini("ยังไม่มี รพ. ที่ยืนยันผล");
+  // radar: แยกจังหวัดถ้าดูทั้งเขต ไม่งั้นเป็นเส้นเดียว
+  var allProv=provinces(), multi=allProv.length>1 && ($("fProv").value||"all")==="all";
+  var series=multi?allProv.map(function(p,i){ return {name:"จ."+p,color:SERIES_COLORS[i%4],hs:done.filter(function(h){ return h.province===p; })}; }).filter(function(x){ return x.hs.length; })
+    :[{name:($("fProv").value&&$("fProv").value!=="all")?"จ."+$("fProv").value:(USER.type==="จังหวัด"?"จ."+USER.province:"ภาพรวม"),color:SERIES_COLORS[0],hs:done}];
+  var legend=series.length>1?'<div class="slegend rleg">'+series.map(function(se){ return '<span><i class="sw" style="background:'+se.color+'"></i>'+esc(se.name)+' <small>('+se.hs.length+' รพ.)</small></span>'; }).join("")+'</div>':'';
+  var radars=["main","other"].map(function(g){
+    var cats=CATS.filter(function(c){ return c.g===g; });
+    var ser=series.map(function(se){ return {name:se.name,color:se.color,vals:cats.map(function(c){ return {c:c,st:catStat(se.hs,ev,c)}; })}; });
+    var grp=CAT_GROUPS.filter(function(x){ return x.g===g; })[0];
+    return '<div class="rbox"><h3>'+grp.name+' <small>'+cats.length+' สาขา</small></h3>'+radarSvg(grp.name,cats,ser)+'</div>';
+  }).join("");
+  var bars=CAT_GROUPS.map(function(grp){
+    var rows=CATS.filter(function(c){ return c.g===grp.g; }).map(function(c){ return {c:c,st:catStat(done,ev,c)}; }).filter(function(r){ return r.st.elig; });
+    if(!rows.length) return "";
+    rows.sort(function(a,b){ return a.st.p-b.st.p || a.c.cat-b.c.cat; });
+    return '<div class="cgroup '+grp.g+'"><div class="cghead"><h3>'+grp.name+'</h3><span>'+grp.note+'</span></div><div class="cbars">'+rows.map(function(r){ return catBar(r.c,r.st); }).join("")+'</div></div>';
+  }).join("");
+  return legend+'<div class="radars">'+radars+'</div>'+
+    '<p class="knote" style="text-align:center;margin-top:0">แต่ละแกน = ร้อยละ รพ. ที่ทำได้ครบทุกงานของสาขาถึงระดับเป้าหมาย (ขอบนอก = 100%) · ชี้ที่จุดเพื่อดูตัวเลข</p>'+
+    '<div class="cgroups">'+bars+'</div><p class="knote">ตัวหาร = รพ. ที่ยืนยันแล้วและมีงานของสาขานั้นถึงระดับเป้าหมาย · เรียงจากสาขาที่ทำได้น้อยที่สุดในแต่ละกลุ่ม</p>';
+}
+
+/* ---------- กำลังคนเฉพาะทาง (DentPS) × ศักยภาพ ---------- */
+function wfOf(h){ return DATA.specialists?wfSummary(DATA.specialists[h.code]):null; }
+function fmtDay(iso){ if(!iso) return ""; var d=new Date(iso); return isNaN(d)?iso:d.toLocaleDateString("th-TH",{dateStyle:"medium"}); }
+function dentpsHint(h){
+  if(!DATA.specialists) return "";
+  var w=wfOf(h);
+  var specs=w.specs.map(function(x){ return esc(x.s)+(x.n?" "+x.n+" คน":"")+(x.board?" (board "+x.board+")":"")+(x.leave?(x.n?" +":" ")+"ลาศึกษาต่อ "+x.leave:""); }).join(" · ");
+  return '<div class="dpshint"><b>ข้อมูล DentPS'+(DATA.specialistsAsOf?" ณ "+fmtDay(DATA.specialistsAsOf):"")+':</b> หลังปริญญาประมาณ <b>'+w.post+'</b> คน · board <b>'+w.boardN+'</b> สาขา'+(w.leave?' · ลาศึกษาต่อ '+w.leave+' คน':'')+
+    '<br><small>'+(specs||"ไม่มีทันตแพทย์เฉพาะทางใน DentPS")+'</small><br><small class="m">ใช้ช่วยตรวจตัวเลข ถ้าไม่ตรงกับปัจจุบันให้กรอกตามจริง</small></div>';
+}
+var WF_SEGS=[{key:"both",label:"มีเฉพาะทาง และทำได้ครบ",cls:"w-both"},{key:"gp",label:"ทำได้ครบ โดยไม่มีเฉพาะทาง",cls:"w-gp"},
+  {key:"quick",label:"มีเฉพาะทาง แต่ยังทำไม่ครบ",cls:"w-quick"},{key:"gap",label:"ไม่มีเฉพาะทาง และยังทำไม่ครบ",cls:"w-gap"}];
+var WF_QUICK_SHOW=10, wfQuickAll=false;
+function wfBlocking(e,c){ return e.perCat[c.cat].ticked.some(function(id){ return e.blockingSet[id]; }); }
+function renderWf(){
+  var box=$("wfBody");
+  if(!DATA.specialists){
+    box.innerHTML='<div class="empty-state">ยังไม่มีข้อมูลทันตแพทย์เฉพาะทาง · ผู้ดูแลระบบนำเข้าไฟล์ <b>hospital-specialist-summary.csv</b> จาก DentPS เป็นชีตชื่อ <b>ทันตแพทย์เฉพาะทาง</b> ในไฟล์ฐานข้อมูล SAP (ไฟล์ &gt; นำเข้า &gt; แทนที่ชีตปัจจุบัน) แล้วกดโหลดข้อมูลล่าสุด</div>';
+    $("wfTiles").innerHTML=""; return;
+  }
+  var HS=dashHospitals(), ev={}, wf={};
+  HS.forEach(function(h){ ev[h.code]=savedEval(h); wf[h.code]=wfOf(h); });
+  var done=HS.filter(function(h){ return stateOf(h)==="done"; });
+  var sum=function(f){ return HS.reduce(function(s,h){ return s+wf[h.code][f]; },0); };
+  var none=HS.filter(function(h){ return !wf[h.code].active && !wf[h.code].leave; });
+  $("wfTiles").innerHTML=
+    tile("all",sum("active"),"ทันตแพทย์เฉพาะทางที่ปฏิบัติงาน (คน)")+
+    tile("ok",sum("board"),"มีวุฒิบัตร (board) (คน)")+
+    tile("warn",sum("leave"),"ลาศึกษาต่อ (คน)")+
+    tile("none",none.length+'<small> / '+HS.length+'</small>',"รพ. ที่ไม่มีทันตแพทย์เฉพาะทาง");
+  var asof=DATA.specialistsAsOf?'ข้อมูล DentPS ณ '+fmtDay(DATA.specialistsAsOf)+' · ':'';
+  var bind=function(){ box.querySelectorAll("tr.click").forEach(function(tr){ tr.addEventListener("click",function(){ openHosp(tr.getAttribute("data-code")); }); }); };
+  if(!done.length){ box.innerHTML='<p class="knote">'+asof+'</p><div class="empty-state">ยังไม่มี รพ. ที่ยืนยันผลประเมิน จึงยังเทียบกับศักยภาพไม่ได้</div>'+gridCard(HS,ev,wf); bind(); return; }
+
+  // A. 4 กลุ่มรายสาขา
+  var quick=[], gaps={};
+  var groups=["main","other"].map(function(g){
+    var grp=CAT_GROUPS.filter(function(x){ return x.g===g; })[0];
+    var rows=CATS.filter(function(c){ return c.g===g; }).map(function(c){
+      var lists={both:[],gp:[],quick:[],gap:[]};
+      done.forEach(function(h){ var e=ev[h.code], x=e.perCat[c.cat]; if(!x.shown) return;
+        var has=(wf[h.code].byCat[c.cat]||0)>0;
+        var k=x.capable?(has?"both":"gp"):(has?"quick":"gap"); lists[k].push(h);
+        if(k==="quick") quick.push({h:h,c:c,n:wf[h.code].byCat[c.cat],e:e});
+        if(k==="gap") (gaps[c.cat]=gaps[c.cat]||{c:c,hs:[]}).hs.push(h);
+      });
+      var n=lists.both.length+lists.gp.length+lists.quick.length+lists.gap.length;
+      return {label:c.cat+". "+shortCat(c.n),n:n,lists:lists,right:'มีคน <b>'+(lists.both.length+lists.quick.length)+'</b>/'+n};
+    }).filter(function(r){ return r.n; });
+    return rows.length?'<div class="cgroup '+g+'"><div class="cghead"><h3>'+grp.name+'</h3><span>'+grp.note+'</span></div>'+stackRows(WF_SEGS,rows)+'</div>':'';
+  }).join("");
+  var html='<div class="kcard"><div class="khead"><h2>ทันตแพทย์เฉพาะทาง เทียบศักยภาพ รายสาขา</h2><p>'+asof+'นับเฉพาะ รพ. ที่ยืนยันผลแล้ว และมีงานของสาขานั้นถึงระดับเป้าหมาย · "มีเฉพาะทาง" = มีทันตแพทย์สาขานั้นที่ปฏิบัติงานอยู่ใน DentPS · ชี้ที่แถบเพื่อดูรายชื่อ</p></div>'+
+    stackLegend(WF_SEGS)+'<div class="cgroups" style="margin-top:4px">'+groups+'</div>'+
+    '<div class="wfkey"><div><i class="sw w-quick"></i><b>มีเฉพาะทาง แต่ยังทำไม่ครบ</b> มีคนแล้ว น่าจะติดที่เครื่องมือ วัสดุ หรือระบบบริการ พัฒนาได้เร็ว</div>'+
+    '<div><i class="sw w-gap"></i><b>ไม่มีเฉพาะทาง และยังทำไม่ครบ</b> ต้องวางแผนกำลังคน ส่งอบรม หรือใช้ระบบส่งต่อในเครือข่าย</div>'+
+    '<div><i class="sw w-gp"></i><b>ทำได้ครบ โดยไม่มีเฉพาะทาง</b> ทันตแพทย์ทั่วไปให้บริการได้ หรือควรทบทวนผลประเมิน</div></div></div>';
+
+  // B. พัฒนาได้เร็ว
+  quick.sort(function(a,b){ return (wfBlocking(b.e,b.c)?1:0)-(wfBlocking(a.e,a.c)?1:0) || b.e.perCat[b.c.cat].ticked.length-a.e.perCat[a.c.cat].ticked.length || a.h.name.localeCompare(b.h.name,"th"); });
+  var multi=provinces().length>1;
+  html+='<div class="sect"><div class="sect-head"><div><h2>พัฒนาได้เร็ว: มีทันตแพทย์เฉพาะทาง แต่ยังทำงานของสาขาไม่ครบ ('+quick.length+')</h2><p>คลิกแถวเพื่อเปิดแบบประเมิน · ผลต่อเกณฑ์ "ต้องพัฒนา" = ทำงานนี้ได้แล้วจะช่วยให้ผ่านเกณฑ์</p></div></div>';
+  if(!quick.length) html+='<div class="empty-state">ไม่พบ รพ. ที่มีทันตแพทย์เฉพาะทางแต่ยังทำงานของสาขาไม่ครบ</div>';
+  else {
+    html+='<div class="tablewrap"><table id="wfQuick"><thead><tr><th>โรงพยาบาล</th>'+(multi?'<th>จังหวัด</th>':'')+'<th>สาขา</th><th class="num">เฉพาะทาง (คน)</th><th>งานที่ยังทำไม่ได้</th><th>ผลต่อเกณฑ์</th></tr></thead><tbody>'+
+      quick.map(function(q,i){ var t=q.e.perCat[q.c.cat].ticked, b=wfBlocking(q.e,q.c);
+        return '<tr class="click'+(i>=WF_QUICK_SHOW&&!wfQuickAll?' more':'')+'" data-code="'+esc(q.h.code)+'"><td><b>'+esc(q.h.name)+'</b> <span class="lvb">'+LV[q.h.tgt]+'</span></td>'+(multi?'<td>'+esc(q.h.province)+'</td>':'')+
+          '<td>'+q.c.cat+'. '+esc(q.c.n)+'</td><td class="num">'+q.n+'</td><td><ul class="tl">'+t.slice(0,3).map(function(id){ return '<li><span class="lvb">'+LV[ITEM_BY_ID[id].lv]+'</span> '+esc(ITEM_BY_ID[id].text)+'</li>'; }).join("")+(t.length>3?'<li class="m">และอีก '+(t.length-3)+' งาน</li>':'')+'</ul></td>'+
+          '<td>'+(b?'<span class="spill sp-bad">ต้องพัฒนา</span>':'<span class="spill sp-opt">ไม่กระทบเกณฑ์</span>')+'</td></tr>'; }).join("")+'</tbody></table></div>'+
+      (quick.length>WF_QUICK_SHOW?'<div class="morebar"><button type="button" class="btn btn-ghost" id="wfMore">'+(wfQuickAll?'แสดงแค่ '+WF_QUICK_SHOW+' รายการแรก':'แสดงทั้งหมด '+quick.length+' รายการ')+'</button></div>':'');
+  }
+  html+='</div>';
+
+  // C. ช่องว่างที่ต้องวางแผนกำลังคน
+  var gl=Object.keys(gaps).map(function(k){ return gaps[k]; }).sort(function(a,b){ return a.c.cat-b.c.cat; });
+  html+='<div class="sect"><div class="sect-head"><div><h2>ต้องวางแผนกำลังคน: ไม่มีทันตแพทย์เฉพาะทาง และยังทำไม่ครบ</h2><p><span style="color:var(--bad);font-weight:700">แดง</span> = กระทบการผ่านเกณฑ์ · <span style="color:var(--opt);font-weight:700">ฟ้า</span> = ไม่กระทบ · "กำลังศึกษา" = มีทันตแพทย์ของ รพ. ลาศึกษาต่อสาขานี้อยู่</p></div></div>';
+  html+=gl.length?'<div class="reports">'+gl.map(function(g){
+    var bl=g.hs.filter(function(h){ return wfBlocking(ev[h.code],g.c); }).length;
+    return '<article class="rcard"><header>'+specIcon(g.c.cat,"spec-ic sm")+'<h3>'+g.c.cat+'. '+esc(g.c.n)+'</h3><span class="spill sp-bad">'+g.hs.length+' รพ.</span></header>'+
+      '<div class="hchips">'+g.hs.sort(function(a,b){ return a.name.localeCompare(b.name,"th"); }).map(function(h){ var lv=wf[h.code].leaveByCat[g.c.cat];
+        return '<span class="hchip'+(wfBlocking(ev[h.code],g.c)?"":" opt")+'">'+esc(h.name.replace("รพ.",""))+(lv?' · กำลังศึกษา '+lv:'')+'</span>'; }).join("")+'</div>'+
+      '<div class="by">กระทบการผ่านเกณฑ์ '+bl+' รพ.</div></article>';
+  }).join("")+'</div>':'<div class="empty-state">ไม่พบ</div>';
+  html+='</div>';
+
+  // D. ลาศึกษาต่อ
+  var leave=[];
+  HS.forEach(function(h){ (DATA.specialists[h.code]||[]).forEach(function(r){ if(r.st===DENTPS_LEAVE) leave.push({h:h,r:r}); }); });
+  leave.sort(function(a,b){ return a.h.province.localeCompare(b.h.province,"th")||a.h.name.localeCompare(b.h.name,"th"); });
+  html+='<div class="sect"><div class="sect-head"><div><h2>ทันตแพทย์ลาศึกษาต่อ ('+leave.reduce(function(s,x){ return s+x.r.n; },0)+' คน)</h2><p>กำลังคนที่จะกลับมา เทียบกับงานที่ รพ. ยังทำไม่ได้ในสาขาเดียวกัน</p></div></div>';
+  html+=leave.length?'<div class="tablewrap"><table><thead><tr><th>โรงพยาบาล</th>'+(multi?'<th>จังหวัด</th>':'')+'<th>สาขา</th><th>หลักสูตร</th><th class="num">คน</th><th>เทียบกับศักยภาพ</th></tr></thead><tbody>'+leave.map(function(x){
+      var cat=DENTPS_CAT[x.r.s], e=ev[x.h.code], st;
+      if(!cat) st='<span class="m">ไม่ตรงหมวดงานใน SAP</span>';
+      else if(!e||e.status!=="ยืนยันแล้ว") st='<span class="m">รพ. ยังไม่ยืนยันผล</span>';
+      else if(!e.perCat[cat].shown) st='<span class="m">ไม่มีงานสาขานี้ในระดับเป้าหมาย</span>';
+      else if(e.perCat[cat].capable) st='<span class="spill sp-ok">รพ. ทำได้ครบแล้ว</span>';
+      else st='<span class="spill sp-draft">จะช่วยปิดช่องว่าง '+e.perCat[cat].ticked.length+' งาน</span>';
+      return '<tr class="click" data-code="'+esc(x.h.code)+'"><td><b>'+esc(x.h.name)+'</b></td>'+(multi?'<td>'+esc(x.h.province)+'</td>':'')+'<td>'+esc(x.r.s)+'</td><td>'+esc(DENTPS_EDU[x.r.e]||x.r.e||"-")+'</td><td class="num">'+x.r.n+'</td><td>'+st+'</td></tr>';
+    }).join("")+'</tbody></table></div>':'<div class="empty-state">ไม่มีทันตแพทย์ลาศึกษาต่อ</div>';
+  html+='</div>'+gridCard(HS,ev,wf);
+  box.innerHTML=html; bind();
+  if($("wfMore")) $("wfMore").addEventListener("click",function(){ wfQuickAll=!wfQuickAll; renderWf(); });
+}
+/* E. ตาราง รพ. × สาขา */
+function gridCard(HS,ev,wf){
+  var cats=CATS.filter(function(c){ return c.g!=="base"; }), multi=provinces().length>1;
+  var list=HS.slice().sort(function(a,b){ return (multi?a.province.localeCompare(b.province,"th"):0) || b.tgt-a.tgt || a.name.localeCompare(b.name,"th"); });
+  var t='<table class="wfgrid"><thead><tr><th class="hn">โรงพยาบาล</th><th>เป้า</th>'+cats.map(function(c){ return '<th class="'+c.g+'" title="'+esc(c.n)+'">'+specIcon(c.cat,"spec-ic xs")+'<span>'+c.cat+'</span></th>'; }).join("")+'</tr></thead><tbody>';
+  var prov="";
+  list.forEach(function(h){
+    if(multi && h.province!==prov){ prov=h.province; t+='<tr class="pv"><td colspan="'+(cats.length+2)+'">จ.'+esc(prov)+'</td></tr>'; }
+    var e=ev[h.code], ok=e&&e.status==="ยืนยันแล้ว", w=wf[h.code];
+    t+='<tr class="click" data-code="'+esc(h.code)+'"><td class="hn">'+esc(h.name)+(ok?'':' <small class="m">'+(e?"ร่าง":"ยังไม่ประเมิน")+'</small>')+'</td><td class="num"><span class="lvb">'+LV[h.tgt]+'</span></td>';
+    cats.forEach(function(c){
+      var n=w.byCat[c.cat]||0, lv=w.leaveByCat[c.cat]||0, cls="u", tip=c.n+": ";
+      if(ok){ var x=e.perCat[c.cat]; if(!x.shown){ cls="na"; tip+="ไม่มีงานในระดับเป้าหมาย"; } else if(x.capable){ cls="ok"; tip+="ทำได้ครบ"; } else { cls=wfBlocking(e,c)?"bad":"opt"; tip+="ทำไม่ได้ "+x.ticked.length+" งาน"; } }
+      else tip+="ยังไม่ยืนยันผล";
+      tip+=" · เฉพาะทาง "+n+" คน"+(lv?" · ลาศึกษาต่อ "+lv:"");
+      t+='<td class="g '+cls+'"'+tipAttr('<b>'+esc(h.name)+'</b><br>'+esc(tip))+'>'+(n||"")+(lv?'<sup>+'+lv+'</sup>':'')+'</td>';
+    });
+    t+='</tr>';
+  });
+  return '<div class="kcard"><div class="khead"><h2>ตาราง รพ. × สาขา</h2><p>ตัวเลข = ทันตแพทย์เฉพาะทางที่ปฏิบัติงาน · <sup>+n</sup> = ลาศึกษาต่อ · คลิกชื่อเพื่อเปิดแบบประเมิน</p></div>'+
+    '<div class="slegend"><span><i class="sw gk-ok"></i>ทำได้ครบ</span><span><i class="sw gk-bad"></i>ทำไม่ได้ กระทบเกณฑ์</span><span><i class="sw gk-opt"></i>ทำไม่ได้ ไม่กระทบเกณฑ์</span><span><i class="sw gk-na"></i>ไม่มีงานในระดับเป้าหมาย</span><span><i class="sw gk-u"></i>ยังไม่ยืนยันผล</span></div>'+
+    '<div class="tablewrap gridwrap">'+t+'</tbody></table></div></div>';
+}
+
+/* ---------- การส่งข้อมูล ---------- */
+var STATE_LABEL={done:"ยืนยันแล้ว",draft:"บันทึกร่าง",none:"ยังไม่เริ่ม"};
+var STALE_DAYS=7;
+function daysSince(iso){ var t=Date.parse(iso); return isNaN(t)?0:Math.floor((Date.now()-t)/86400000); }
+function renderSubmit(){
+  var HS=dashHospitals(), G=groupsOf(HS), c={done:0,draft:0,none:0}, stale=0;
+  HS.forEach(function(h){ var s=stateOf(h); c[s]++; if(s==="draft" && daysSince(DATA.records[h.code].updatedAt)>=STALE_DAYS) stale++; });
+  $("sTiles").innerHTML=
+    tile("ok",c.done+'<small> / '+HS.length+'</small>',"ยืนยันผลแล้ว ("+pct(c.done,HS.length)+")")+
+    tile("warn",c.draft,"บันทึกร่าง ยังไม่ยืนยัน"+(stale?" (ค้าง "+stale+")":""))+
+    tile("none",c.none,"ยังไม่เริ่มประเมิน")+
+    tile("all",pct(c.done,HS.length),"ความครบถ้วนของข้อมูล");
+  var segs=[{key:"done",label:"ยืนยันแล้ว",cls:"s-ok"},{key:"draft",label:"บันทึกร่าง",cls:"s-draft"},{key:"none",label:"ยังไม่เริ่ม",cls:"s-none"}];
+  $("sGroupTitle").textContent="ความครบถ้วนราย"+G.by;
+  $("sGroups").innerHTML=stackLegend(segs)+stackRows(segs,splitRows(G,HS,stateOf,["done","draft","none"],function(l,hs){ return '<b>'+pct(l.done.length,hs.length)+'</b>'; }));
+  $("sTrend").innerHTML=trendSvg(HS);
+  var f=$("sFilter"), fv=f.value||"pending";
+  var opts=[["pending","ยังไม่ยืนยัน",c.draft+c.none],["none","ยังไม่เริ่ม",c.none],["draft","บันทึกร่าง",c.draft],["done","ยืนยันแล้ว",c.done],["all","ทั้งหมด",HS.length]];
+  f.innerHTML=opts.map(function(o){ return '<option value="'+o[0]+'">'+o[1]+' ('+o[2]+')</option>'; }).join("");
+  f.value=fv;
+  renderSubmitTable(HS);
+}
+function dayStart(t){ var d=new Date(t); return new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime(); }
+function shortDate(t){ return new Date(t).toLocaleDateString("th-TH",{day:"numeric",month:"short"}); }
+function trendSvg(HS){
+  var by={};
+  HS.forEach(function(h){ var r=DATA.records[h.code]; if(!r||r.status!=="ยืนยันแล้ว") return;
+    var t=Date.parse(r.confirmedAt||r.updatedAt); if(isNaN(t)) return; var d=dayStart(t); (by[d]=by[d]||[]).push(h); });
+  var days=Object.keys(by).map(Number).sort(function(a,b){ return a-b; });
+  if(!days.length) return emptyMini("ยังไม่มี รพ. ที่ยืนยันผล");
+  var N=HS.length, W=640, H=230, L=34, R=14, T=22, B=28;
+  var x0=days[0]-86400000, x1=Math.max(days[days.length-1],dayStart(Date.now()));
+  if(x1<=x0) x1=x0+86400000;
+  var X=function(t){ return L+(W-L-R)*(t-x0)/(x1-x0); }, Y=function(n){ return T+(H-T-B)*(1-n/N); };
+  var s='<svg class="trend" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="จำนวน รพ. ที่ยืนยันผลสะสมตามวัน">';
+  [0,Math.round(N/2)].forEach(function(n){ s+='<line class="grid" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(n)+'" y2="'+Y(n)+'"/><text x="'+(L-6)+'" y="'+(Y(n)+4)+'" text-anchor="end">'+n+'</text>'; });
+  s+='<line class="goal" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(N)+'" y2="'+Y(N)+'"/><text x="'+(L-6)+'" y="'+(Y(N)+4)+'" text-anchor="end">'+N+'</text>';
+  s+='<text x="'+(W-R)+'" y="'+(Y(N)-6)+'" text-anchor="end">ทั้งหมด '+N+' รพ.</text>';
+  var cum=0, path='M'+X(x0)+','+Y(0), pts=[];
+  days.forEach(function(d){ cum+=by[d].length; path+=' H'+X(d)+' V'+Y(cum); pts.push({d:d,n:cum,add:by[d]}); });
+  path+=' H'+X(x1);
+  s+='<path class="area" d="'+path+' V'+Y(0)+' Z"/><path class="line" d="'+path+'"/>';
+  pts.forEach(function(p){
+    s+='<circle class="hit" cx="'+X(p.d)+'" cy="'+Y(p.n)+'" r="13"'+tipAttr('<b>'+esc(new Date(p.d).toLocaleDateString("th-TH",{dateStyle:"medium"}))+' · สะสม '+p.n+'/'+N+' รพ.</b><br>ยืนยันเพิ่ม '+p.add.length+' แห่ง: <small>'+esc(nameList(p.add))+'</small>')+'/>'+
+      '<circle class="dot" cx="'+X(p.d)+'" cy="'+Y(p.n)+'" r="4"/>';
+  });
+  s+='<text x="'+X(x0)+'" y="'+(H-8)+'">'+shortDate(x0)+'</text><text x="'+(W-R)+'" y="'+(H-8)+'" text-anchor="end">'+shortDate(x1)+'</text>';
+  var last=pts[pts.length-1];
+  s+='<text x="'+Math.min(X(last.d)+8,W-R-60)+'" y="'+(Y(last.n)-8)+'" style="fill:var(--fg);font-weight:700">'+last.n+' รพ. ('+pct(last.n,N)+')</text>';
+  return s+'</svg>';
+}
+function renderSubmitTable(HS){
+  var f=$("sFilter").value||"pending", multi=provinces().length>1, rank={none:0,draft:1,done:2};
+  var list=HS.filter(function(h){ var s=stateOf(h); return f==="all"||(f==="pending"?s!=="done":s===f); })
+    .sort(function(a,b){ return rank[stateOf(a)]-rank[stateOf(b)] || a.province.localeCompare(b.province,"th") || a.name.localeCompare(b.name,"th"); });
+  if(!list.length){ $("sTable").innerHTML='<tbody><tr><td class="num" style="padding:22px;color:var(--muted)">'+(f==="pending"?"ทุกโรงพยาบาลยืนยันผลแล้ว":"ไม่มีโรงพยาบาลตามตัวกรองนี้")+'</td></tr></tbody>'; return; }
+  var pill={done:'<span class="spill sp-ok">ยืนยันแล้ว</span>',draft:'<span class="spill sp-draft">บันทึกร่าง</span>',none:'<span class="spill sp-none">ยังไม่เริ่ม</span>'};
+  var t='<thead><tr><th>โรงพยาบาล</th>'+(multi?'<th>จังหวัด</th>':'')+'<th>ระดับ รพ.</th><th>เป้าหมาย</th><th>สถานะ</th><th>ผู้ประเมิน</th><th>บันทึกล่าสุด</th><th>ยืนยันครั้งแรก</th><th>บันทึก (ครั้ง)</th></tr></thead><tbody>';
+  list.forEach(function(h){ var s=stateOf(h), r=DATA.records[h.code]||{}, age=s==="draft"?daysSince(r.updatedAt):0;
+    t+='<tr class="click" data-code="'+esc(h.code)+'"><td><b>'+esc(h.name)+'</b></td>'+(multi?'<td>'+esc(h.province)+'</td>':'')+
+      '<td class="num">'+esc(h.hosLevel||"-")+'</td><td class="num"><span class="lvb">'+LV[h.tgt]+'</span></td><td>'+pill[s]+(age>=STALE_DAYS?'<span class="stale">ค้าง '+age+' วัน</span>':'')+'</td>'+
+      '<td>'+esc(r.assessor||"")+(r.position?'<br><small style="color:var(--muted)">'+esc(r.position)+'</small>':'')+'</td>'+
+      '<td>'+fmtTime(r.updatedAt)+'</td><td>'+fmtTime(r.confirmedAt)+'</td><td class="num">'+(r.saveCount||"")+'</td></tr>';
+  });
+  $("sTable").innerHTML=t+'</tbody>';
+  $("sTable").querySelectorAll("tr.click").forEach(function(tr){ tr.addEventListener("click",function(){ openHosp(tr.getAttribute("data-code")); }); });
+}
+function openHosp(code){ cur=code; $("hospSel").value=cur; go("assess"); }
+function pendingText(){
+  var HS=dashHospitals(), lines=["โรงพยาบาลที่ยังไม่ยืนยันผลแบบประเมิน SAP ทันตกรรม","ข้อมูล ณ "+fmtTime(DATA.loadedAt),""], any=false;
+  provinces().forEach(function(p){
+    var hs=HS.filter(function(h){ return h.province===p; }); if(!hs.length) return;
+    var pend=hs.filter(function(h){ return stateOf(h)!=="done"; }); if(!pend.length) return;
+    any=true;
+    lines.push("จ."+p+" ยังไม่ยืนยัน "+pend.length+" จาก "+hs.length+" แห่ง");
+    pend.sort(function(a,b){ return a.name.localeCompare(b.name,"th"); }).forEach(function(h){ lines.push("- "+h.name+" ("+STATE_LABEL[stateOf(h)]+")"); });
+    lines.push("");
+  });
+  if(!any) return "ทุกโรงพยาบาลยืนยันผลแบบประเมิน SAP ทันตกรรมแล้ว (ข้อมูล ณ "+fmtTime(DATA.loadedAt)+")";
+  lines.push("เข้าระบบได้ที่ "+location.origin+" (กดบันทึกร่างแล้วต้องกด \"ยืนยันผลประเมิน\" ด้วย)");
+  return lines.join("\n");
+}
+$("sFilter").addEventListener("change",function(){ renderSubmitTable(dashHospitals()); });
+$("sCopy").addEventListener("click",function(){ copyText(pendingText(),$("sCopyFallback"),"คัดลอกแล้ว วางในไลน์กลุ่มได้เลย"); });
+
+/* ---------- คุณภาพข้อมูล ---------- */
+var qRule="";
+function qualityRows(){
+  var incl=$("qDraft").checked, rows=[];
+  dashHospitals().forEach(function(h){ var s=stateOf(h); if(s==="none"||(s==="draft"&&!incl)) return;
+    var e=savedEval(h); rows.push({h:h,s:s,e:e,f:savedQuality(h,e)}); });
+  return rows;
+}
+function worst(f){ return f.some(function(x){ return x.sev==="error"; })?"error":(f.some(function(x){ return x.sev==="warn"; })?"warn":(f.length?"info":"")); }
+function renderQuality(){
+  var rows=qualityRows(), cnt={error:0,warn:0,info:0,"":0};
+  rows.forEach(function(r){ cnt[worst(r.f)]++; });
+  $("qTiles").innerHTML=
+    tile("all",rows.length,"รพ. ที่ตรวจ"+($("qDraft").checked?" (รวมร่าง)":" (ยืนยันแล้ว)"))+
+    tile("ok",cnt[""]+cnt.info,"ไม่มีข้อผิดพลาดหรือข้อน่าสงสัย")+
+    tile("bad",cnt.error,"มีข้อผิดพลาด ต้องแก้")+
+    tile("warn",cnt.warn,"ควรตรวจทาน")+'';
+  if(qRule && !rows.some(function(r){ return r.f.some(function(f){ return f.code===qRule; }); })) qRule="";
+  $("qRules").innerHTML=Object.keys(QUALITY_RULES).map(function(code){
+    var R=QUALITY_RULES[code], n=rows.filter(function(r){ return r.f.some(function(f){ return f.code===code; }); }).length;
+    return '<button type="button" class="qrule '+R.sev+(qRule===code?" on":"")+'" data-code="'+code+'"'+(n?"":" disabled")+' aria-pressed="'+(qRule===code)+'"><span class="qn">'+n+'</span><span class="ql">'+esc(R.label)+'</span><span class="sevp">'+QUALITY_SEV[R.sev]+'</span></button>';
+  }).join("");
+  $("qRules").querySelectorAll(".qrule").forEach(function(b){ b.addEventListener("click",function(){ var c=b.getAttribute("data-code"); qRule=qRule===c?"":c; renderQuality(); }); });
+  var rank={error:0,warn:1,info:2};
+  var showInfo=$("qInfo").checked||(qRule&&QUALITY_RULES[qRule].sev==="info");
+  var list=rows.filter(function(r){ return r.f.length && (showInfo||worst(r.f)!=="info") && (!qRule||r.f.some(function(f){ return f.code===qRule; })); })
+    .sort(function(a,b){ return rank[worst(a.f)]-rank[worst(b.f)] || b.f.length-a.f.length || a.h.name.localeCompare(b.h.name,"th"); });
+  if(!rows.length){ $("qList").innerHTML='<div class="empty-state">ยังไม่มี รพ. ที่ยืนยันผลประเมิน'+($("qDraft").checked?"หรือบันทึกร่าง":"")+'</div>'; return; }
+  if(!list.length){ $("qList").innerHTML='<div class="empty-state">'+(cnt.info&&!showInfo?"ไม่พบข้อผิดพลาดหรือข้อน่าสงสัย (มี "+cnt.info+" รพ. ที่มีแค่ข้อสังเกต ติ๊ก \"แสดง รพ. ที่มีแค่ข้อสังเกต\" เพื่อดู)":"ไม่พบข้อควรตรวจ ข้อมูลของทุก รพ. ผ่านการตรวจ")+'</div>'; return; }
+  var multi=provinces().length>1;
+  $("qList").innerHTML='<div class="qlist">'+list.map(function(r){
+    var rec=r.e.rec, fs=qRule?r.f.filter(function(f){ return f.code===qRule; }).concat(r.f.filter(function(f){ return f.code!==qRule; })):r.f;
+    return '<article class="qcard '+worst(r.f)+'"><header><button type="button" class="hn" data-code="'+esc(r.h.code)+'">'+esc(r.h.name)+'</button>'+
+      (multi?'<span class="pv">จ.'+esc(r.h.province)+'</span>':'')+'<span class="lvb">'+LV[r.h.tgt]+'</span>'+
+      (r.s==="draft"?'<span class="spill sp-draft">ร่าง</span>':'')+'</header><ul class="qflags">'+fs.map(qli).join("")+'</ul>'+
+      '<div class="by">ผู้ประเมิน: '+esc(rec.assessor||"-")+(rec.position?" ("+esc(rec.position)+")":"")+' · บันทึก '+fmtTime(rec.updatedAt)+'</div></article>';
+  }).join("")+'</div>';
+  $("qList").querySelectorAll(".hn").forEach(function(b){ b.addEventListener("click",function(){ openHosp(b.getAttribute("data-code")); }); });
+}
+$("qDraft").addEventListener("change",renderQuality);
+$("qInfo").addEventListener("change",renderQuality);
+$("qCopy").addEventListener("click",function(){
+  var lines=[["hcode","โรงพยาบาล","จังหวัด","สถานะ","ระดับ","ประเภท","รายละเอียด","ผู้ประเมิน","ตำแหน่ง"].join("\t")];
+  qualityRows().forEach(function(r){ r.f.forEach(function(f){
+    lines.push([r.h.code,r.h.name,r.h.province,STATE_LABEL[r.s],QUALITY_SEV[f.sev],QUALITY_RULES[f.code].label,f.msg,r.e.rec.assessor||"",r.e.rec.position||""].join("\t")); }); });
+  copyText(lines.join("\n"),$("qCopyFallback"),"คัดลอกแล้ว วางใน Excel ได้เลย");
+});
+
+/* ---------- tooltip (ชี้ที่แถบ/ช่อง/จุด เพื่อดูรายละเอียด) ---------- */
+(function(){
+  var tip=$("tip"), on=null;
+  var place=function(x,y){ var w=tip.offsetWidth, h=tip.offsetHeight, vw=window.innerWidth;
+    var left=Math.min(Math.max(8,x+14),vw-w-8), top=y+16; if(top+h>window.innerHeight-8) top=y-h-12;
+    tip.style.left=left+"px"; tip.style.top=top+"px"; };
+  document.addEventListener("mouseover",function(e){
+    var t=e.target.closest?e.target.closest("[data-tip]"):null;
+    if(!t){ if(on){ tip.hidden=true; on=null; } return; }
+    if(t!==on){ on=t; tip.innerHTML=t.getAttribute("data-tip"); tip.hidden=false; }
+    place(e.clientX,e.clientY);
+  });
+  document.addEventListener("mousemove",function(e){ if(on) place(e.clientX,e.clientY); });
+  window.addEventListener("scroll",function(){ if(on){ tip.hidden=true; on=null; } },{passive:true});
+})();
 
 /* ---------------- reference ---------------- */
 function renderRule(){
@@ -431,11 +914,15 @@ function renderRef(){
 }
 
 /* ---------------- views ---------------- */
-var VIEWS=["assess","dash","ref"];
+var VIEWS=["assess","kpi","submit","quality","wf","dash","ref"];
 function currentView(){ for(var i=0;i<VIEWS.length;i++) if($("tab-"+VIEWS[i]).getAttribute("aria-selected")==="true") return VIEWS[i]; return "assess"; }
 function go(v){
+  if(CAN_EDIT && ADMIN_VIEWS.indexOf(v)>=0) v="assess";
   VIEWS.forEach(function(x){ $("view-"+x).hidden=x!==v; $("tab-"+x).setAttribute("aria-selected",x===v?"true":"false"); });
+  $("adminBar").hidden=ADMIN_VIEWS.indexOf(v)<0;
+  $("tip").hidden=true;
   if(v==="assess") renderAssess(); if(v==="dash") renderDash(); if(v==="ref") renderRef();
+  if(v==="kpi") renderKpi(); if(v==="submit") renderSubmit(); if(v==="quality") renderQuality(); if(v==="wf") renderWf();
   window.scrollTo(0,0);
 }
 document.querySelectorAll(".tab").forEach(function(t){ t.addEventListener("click",function(){ if(DATA) go(t.getAttribute("data-view")); }); });

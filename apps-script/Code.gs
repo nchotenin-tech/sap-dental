@@ -5,6 +5,9 @@
  * ชีตที่สคริปต์ใช้ (ห้ามเปลี่ยนชื่อชีตหรือลำดับคอลัมน์):
  *   รพ, เกณฑ์, รายการงาน      = ข้อมูลตั้งต้น (แก้ไขได้)
  *   ผลประเมิน, งานที่ทำไม่ได้, ประวัติบันทึก = สคริปต์เขียนให้อัตโนมัติ (ห้ามแก้ด้วยมือ)
+ *   ทันตแพทย์เฉพาะทาง (ไม่บังคับ) = นำเข้า CSV จาก DentPS ทั้งไฟล์ (ไฟล์ > นำเข้า > แทนที่ชีตปัจจุบัน)
+ *     ต้องมีคอลัมน์ hcode, specname, amountvalue · ใช้ edu_level, psstatus, is_board ถ้ามี
+ *     ใส่วันที่ของข้อมูลได้ในคอลัมน์ชื่อ asof (แถวใดก็ได้)
  *
  * สิทธิ์ผู้ใช้มาจาก Cloudflare Worker (ตรวจ login กับ Auth API แล้ว) ในฟิลด์ auth = {username, type, hcode, province}
  *   รพ.     = เห็นและบันทึกได้เฉพาะ รพ. ของตัวเอง
@@ -18,7 +21,8 @@ var SHEET = {
   ITEMS: 'รายการงาน',
   ASSESS: 'ผลประเมิน',
   GAPS: 'งานที่ทำไม่ได้',
-  LOG: 'ประวัติบันทึก'
+  LOG: 'ประวัติบันทึก',
+  SPEC: 'ทันตแพทย์เฉพาะทาง'   // ไม่บังคับ: นำเข้า hospital-specialist-summary.csv (DentPS) ทั้งไฟล์
 };
 var APP_TITLE = 'แบบประเมินตนเอง SAP ทันตกรรม เขตสุขภาพที่ 9';
 var STATUS_DRAFT = 'ร่าง';
@@ -195,6 +199,8 @@ function getInitData(auth) {
       total: num_(r[14]), post: num_(r[15]), board: num_(r[16]),
       assessor: str_(r[18]), position: str_(r[19]),
       updatedAt: iso_(r[21]),
+      confirmedAt: iso_(r[22]),
+      saveCount: num_(r[23]) || 0,
       ticks: []
     };
   });
@@ -203,8 +209,11 @@ function getInitData(auth) {
     if (rec) rec.ticks.push(str_(r[3]));
   });
 
+  var spec = loadSpecialists_(allowed);
   return {
     title: APP_TITLE,
+    specialists: spec.rows,
+    specialistsAsOf: spec.asOf,
     criteria: m.criteria,
     items: m.items,
     hospitals: visible.map(function (h) {
@@ -214,6 +223,35 @@ function getInitData(auth) {
     records: records,
     loadedAt: new Date().toISOString()
   };
+}
+
+/**
+ * ทันตแพทย์เฉพาะทางจาก DentPS (ชีตไม่บังคับ) คืน {rows: {hcode: [{s, e, st, n, b}]} หรือ null, asOf}
+ * s = specname, e = edu_level, st = psstatus, n = จำนวนคน, b = 1 ถ้ามีวุฒิบัตร (is_board ว่าง = 0)
+ * ข้ามแถวที่ไม่มีสาขา และ รพ. ที่ผู้ใช้ไม่มีสิทธิ์เห็น · รพ. ที่ไม่มีในชีต = ไม่มีทันตแพทย์เฉพาะทาง
+ */
+function loadSpecialists_(allowed) {
+  var sh = ss_().getSheetByName(SHEET.SPEC);
+  if (!sh || sh.getLastRow() < 2) return { rows: null, asOf: '' };
+  var v = sh.getRange(1, 1, sh.getLastRow(), sh.getLastColumn()).getValues();
+  var head = v[0].map(function (x) { return str_(x).replace(/^\uFEFF/, '').toLowerCase(); });
+  var c = { h: head.indexOf('hcode'), s: head.indexOf('specname'), e: head.indexOf('edu_level'), st: head.indexOf('psstatus'),
+    n: head.indexOf('amountvalue'), b: head.indexOf('is_board'), a: head.indexOf('asof') };
+  if (c.h < 0 || c.s < 0 || c.n < 0) throw new Error('ชีต "' + SHEET.SPEC + '" ต้องมีคอลัมน์ hcode, specname และ amountvalue');
+  var out = {}, asOf = '';
+  for (var i = 1; i < v.length; i++) {
+    var r = v[i];
+    if (c.a >= 0 && !asOf && str_(r[c.a])) asOf = iso_(r[c.a]);
+    var h = str_(r[c.h]);
+    if (/^\d{1,4}$/.test(h)) h = ('00000' + h).slice(-5);   // Sheets ตัดเลข 0 หน้ารหัส
+    var sp = str_(r[c.s]), n = Number(r[c.n]) || 0;
+    if (!h || !allowed[h] || !sp || n <= 0) continue;
+    (out[h] = out[h] || []).push({
+      s: sp, e: c.e >= 0 ? str_(r[c.e]) : '', st: c.st >= 0 ? str_(r[c.st]) : '', n: n,
+      b: c.b >= 0 && Number(r[c.b]) === 1 ? 1 : 0
+    });
+  }
+  return { rows: out, asOf: asOf };
 }
 
 /* ------------------------------------------------------------------- saving */
@@ -241,6 +279,7 @@ function saveAssessment(p, auth) {
       if (dent.total === null || dent.post === null || dent.board === null)
         throw new Error('กรุณากรอกจำนวนทันตแพทย์ให้ครบทั้ง 3 ช่องก่อนยืนยัน (ไม่มีให้ใส่ 0)');
       if (!str_(p.assessor)) throw new Error('กรุณากรอกชื่อผู้ประเมินก่อนยืนยัน');
+      if (dent.post > dent.total) throw new Error('จำนวนทันตแพทย์หลังปริญญามากกว่าทันตแพทย์ทั้งหมด กรุณาตรวจตัวเลข');
     }
 
     // รับเฉพาะ item ที่มีอยู่จริงและอยู่ในขอบเขตระดับเป้าหมาย
@@ -427,6 +466,10 @@ function checkStructure() {
       msgs.push('โรงพยาบาล ' + m.hospitals.length + ' แห่ง');
       msgs.push('รายการงานที่ใช้งาน ' + m.items.length + ' งาน');
       msgs.push('ระดับในชีตเกณฑ์ ' + m.criteria.length + ' ระดับ');
+      var all = {}; m.hospitals.forEach(function (h) { all[h.code] = true; });
+      var sp = loadSpecialists_(all);
+      msgs.push(sp.rows ? 'ทันตแพทย์เฉพาะทาง (DentPS): ' + Object.keys(sp.rows).length + ' รพ.' + (sp.asOf ? ' ข้อมูล ณ ' + sp.asOf : '')
+        : 'ยังไม่มีชีต "' + SHEET.SPEC + '" (ไม่บังคับ)');
     } catch (e) { msgs.push('ข้อผิดพลาด: ' + e.message); }
   }
   SpreadsheetApp.getUi().alert(msgs.join('\n'));

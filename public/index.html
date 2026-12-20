@@ -20,7 +20,11 @@
   </div>
   <div class="tabs" role="tablist" id="tabs" hidden>
     <button class="tab" role="tab" aria-selected="true" data-view="assess" id="tab-assess">ประเมิน</button>
-    <button class="tab" role="tab" aria-selected="false" data-view="dash" id="tab-dash">ภาพรวม</button>
+    <button class="tab" role="tab" aria-selected="false" data-view="kpi" id="tab-kpi">Dashboard</button>
+    <button class="tab" role="tab" aria-selected="false" data-view="submit" id="tab-submit">การส่งข้อมูล</button>
+    <button class="tab" role="tab" aria-selected="false" data-view="quality" id="tab-quality">คุณภาพข้อมูล</button>
+    <button class="tab" role="tab" aria-selected="false" data-view="wf" id="tab-wf">กำลังคนเฉพาะทาง</button>
+    <button class="tab" role="tab" aria-selected="false" data-view="dash" id="tab-dash">รายงานราย รพ.</button>
     <button class="tab" role="tab" aria-selected="false" data-view="ref" id="tab-ref">เกณฑ์อ้างอิง</button>
   </div>
   <div class="userbox" id="userBox" hidden>
@@ -48,6 +52,71 @@
   <div class="robanner" id="roBanner" hidden>มุมมองผู้ดูแล: ดูผลการประเมินได้อย่างเดียว การติ๊กและบันทึกทำได้เฉพาะบัญชีของโรงพยาบาล</div>
   <div id="loading" class="loading" hidden><div class="spinner"></div>กำลังโหลดข้อมูลจาก Google Sheet…</div>
   <div id="loadError" class="errorbox" hidden></div>
+  <div class="adminbar" id="adminBar" hidden>
+    <select id="fProv" aria-label="เลือกจังหวัด" hidden></select>
+    <span class="loadedat" id="loadedAt"></span>
+    <button class="btn btn-ghost" id="reloadBtn">โหลดข้อมูลล่าสุด</button>
+  </div>
+
+  <section class="view" id="view-kpi" hidden>
+    <div class="tiles" id="kpiTiles"></div>
+    <div class="kcard">
+      <div class="khead"><h2 id="kStatusTitle">ผลการประเมิน</h2><p>จำนวน รพ. แยกตามผลประเมิน · ผ่าน/ยังไม่ผ่าน นับเฉพาะ รพ. ที่ยืนยันผลแล้ว · ชี้ที่แท่งเพื่อดูรายชื่อ</p></div>
+      <div id="kStatus"></div>
+    </div>
+    <div class="kgrid">
+      <div class="kcard">
+        <div class="khead"><h2>ระดับเป้าหมาย เทียบระดับที่ผ่านจริง</h2><p>ตัวเลข = จำนวน รพ. ที่ยืนยันแล้ว · ช่องขอบเข้ม = ผ่านตรงเป้าหมาย · ยิ่งอยู่ซ้ายยิ่งห่างเป้าหมาย</p></div>
+        <div id="kMatrix"></div>
+      </div>
+      <div class="kcard">
+        <div class="khead"><h2>ทันตแพทย์เทียบเกณฑ์</h2><p>เทียบกับเกณฑ์ของระดับเป้าหมายแต่ละ รพ.</p></div>
+        <div id="kDent"></div>
+      </div>
+    </div>
+    <div class="kcard">
+      <div class="khead"><h2>ศักยภาพรายสาขา</h2><p>ร้อยละของ รพ. ที่ทำได้ครบทุกงานของสาขาถึงระดับเป้าหมาย แยกสาขาหลักกับสาขารอง</p></div>
+      <div id="kCats"></div>
+    </div>
+  </section>
+
+  <section class="view" id="view-submit" hidden>
+    <div class="tiles" id="sTiles"></div>
+    <div class="kgrid">
+      <div class="kcard">
+        <div class="khead"><h2 id="sGroupTitle">ความครบถ้วนของการส่งข้อมูล</h2><p>ชี้ที่แถบเพื่อดูรายชื่อ รพ.</p></div>
+        <div id="sGroups"></div>
+      </div>
+      <div class="kcard">
+        <div class="khead"><h2>รพ. ที่ยืนยันผลสะสม</h2><p>นับตามวันที่ยืนยันครั้งแรก · เส้นประ = จำนวน รพ. ทั้งหมด</p></div>
+        <div id="sTrend"></div>
+      </div>
+    </div>
+    <div class="sect">
+      <div class="sect-head">
+        <div><h2>รายชื่อโรงพยาบาล</h2><p>คลิกแถวเพื่อเปิดแบบประเมิน · ร่างที่ไม่ได้บันทึกเกิน 7 วันมีป้าย "ค้าง"</p></div>
+        <div class="filters"><select id="sFilter" aria-label="กรองสถานะ"></select><button class="btn btn-ghost" id="sCopy">คัดลอกรายชื่อที่ยังไม่ยืนยัน</button></div>
+      </div>
+      <div class="copyfb" id="sCopyFallback"></div>
+      <div class="tablewrap"><table id="sTable"></table></div>
+    </div>
+  </section>
+
+  <section class="view" id="view-quality" hidden>
+    <div class="tiles" id="qTiles"></div>
+    <div class="kcard">
+      <div class="khead"><h2>ข้อควรตรวจ แยกตามประเภท</h2><p>ระบบตรวจจากข้อมูลที่ รพ. กรอกแล้ว ไม่ต้องเก็บข้อมูลเพิ่ม · คลิกประเภทเพื่อกรองรายชื่อด้านล่าง</p></div>
+      <div class="qrules" id="qRules"></div>
+    </div>
+    <div class="sect">
+      <div class="sect-head">
+        <div><h2>โรงพยาบาลที่มีข้อควรตรวจ</h2><p><b class="t-error">ผิดพลาด</b> = ต้องแก้ · <b class="t-warn">ควรตรวจทาน</b> = น่าสงสัย ให้ รพ. ยืนยันอีกครั้ง · <b class="t-info">ข้อสังเกต</b> = ไม่ใช่ข้อผิด</p></div>
+        <div class="filters"><label class="toggle"><input type="checkbox" id="qDraft"> รวมผลที่ยังเป็นร่าง</label><label class="toggle"><input type="checkbox" id="qInfo"> แสดง รพ. ที่มีแค่ข้อสังเกต</label><button class="btn btn-ghost" id="qCopy">คัดลอกเป็นตาราง (วางใน Excel)</button></div>
+      </div>
+      <div class="copyfb" id="qCopyFallback"></div>
+      <div id="qList"></div>
+    </div>
+  </section>
 
   <section class="view" id="view-assess" hidden>
     <div class="selectrow">
@@ -76,11 +145,12 @@
     </div>
   </section>
 
+  <section class="view" id="view-wf" hidden>
+    <div class="tiles" id="wfTiles"></div>
+    <div id="wfBody"></div>
+  </section>
+
   <section class="view" id="view-dash" hidden>
-    <div class="sect-head" style="margin-bottom:14px">
-      <p id="loadedAt"></p>
-      <div class="filters"><select id="fProv" aria-label="เลือกจังหวัด" hidden></select><button class="btn btn-ghost" id="reloadBtn">โหลดข้อมูลล่าสุด</button></div>
-    </div>
     <div class="tiles" id="tiles"></div>
     <div class="sect">
       <div class="sect-head"><div><h2>สถานะรายโรงพยาบาล</h2><p>นับเฉพาะ รพ. ที่ยืนยันผลประเมินแล้ว · คลิกแถวเพื่อเปิดแบบประเมิน</p></div></div>
@@ -115,8 +185,11 @@
   <div class="foot">แบบประเมินตนเอง SAP ทันตกรรม · เขตสุขภาพที่ 9 · ข้อมูลบันทึกใน Google Sheet</div>
 </div>
 <div class="toast" id="toast" hidden></div>
+<div class="tip" id="tip" role="tooltip" hidden></div>
 
 <script src="/js/sap-evaluate.js"></script>
+<script src="/js/sap-quality.js"></script>
+<script src="/js/sap-workforce.js"></script>
 <script src="/js/app.js"></script>
 </body>
 </html>

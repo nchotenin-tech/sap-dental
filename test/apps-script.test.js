@@ -90,3 +90,41 @@ test('ต้องกรอกจำนวนทันตแพทย์แล�
   assert.match(send({ ...base, assessor: '' }).error, /ผู้ประเมิน/);
   assert.equal(send({ ...base, status: 'ร่าง', post: null, assessor: '' }).ok, true);
 });
+
+test('init ส่งเวลายืนยันครั้งแรกและจำนวนครั้งที่บันทึก', () => {
+  const as = createAppsScript();
+  const send = status => as.post({ action: 'save', key: 'test-key', auth: hosp('10971'), payload: { code: '10971', ticks: [], total: 2, post: 0, board: 0, status, ...who } });
+  send('ร่าง');
+  let rec = as.post({ action: 'init', key: 'test-key', auth: region }).data.records['10971'];
+  assert.equal(rec.confirmedAt, '');
+  assert.equal(rec.saveCount, 1);
+  send('ยืนยันแล้ว'); send('ยืนยันแล้ว');
+  rec = as.post({ action: 'init', key: 'test-key', auth: region }).data.records['10971'];
+  assert.ok(rec.confirmedAt);
+  assert.equal(rec.saveCount, 3);
+});
+
+test('ยืนยันไม่ได้ถ้าทันตแพทย์หลังปริญญามากกว่าทั้งหมด', () => {
+  const as = createAppsScript();
+  const r = as.post({ action: 'save', key: 'test-key', auth: hosp('10971'), payload: { code: '10971', ticks: [], total: 2, post: 3, board: 0, status: 'ยืนยันแล้ว', ...who } });
+  assert.match(r.error, /หลังปริญญา/);
+});
+
+test('ทันตแพทย์เฉพาะทางจาก DentPS: ไม่บังคับ กรองตามสิทธิ์ ข้ามแถวไม่มีสาขา', () => {
+  assert.equal(createAppsScript().post({ action: 'init', key: 'test-key', auth: region }).data.specialists, null);
+  const H = ['\uFEFFhcode', 'hname', 'region', 'pvcode', 'pvname', 'splevel', 'edu_level', 'psstatus', 'specname', 'amountvalue', 'is_board', 'asof'];
+  const as = createAppsScript({ specialists: [H,
+    [10702, 'รพ.ชัยภูมิ', 9, 36, '36-ชัยภูมิ', 'A', 'Resident', 'ปฏิบัติงานอยู่', 'ทันตกรรมจัดฟัน', 2, 1, '2026-12-20'],
+    ['10702', 'รพ.ชัยภูมิ', 9, 36, '36-ชัยภูมิ', 'A', 'ป.บัณฑิต', 'ลาศึกษาต่อ', 'วิทยาเอ็นโดดอนต์', 1, '', ''],
+    ['10702', 'รพ.ชัยภูมิ', 9, 36, '36-ชัยภูมิ', 'A', '', 'ปฏิบัติงานอยู่', '', 6, '', ''],
+    ['10884', 'x', 9, 30, '30-นครราชสีมา', 'F2', 'ปริญญาโท', 'ปฏิบัติงานอยู่', 'ทันตกรรมเด็ก', 1, 0, ''],
+    ['99999', 'นอกเขต', 1, 50, '50-เชียงใหม่', 'A', 'Resident', 'ปฏิบัติงานอยู่', 'ทันตกรรมเด็ก', 1, 1, '']] });
+  const all = as.post({ action: 'init', key: 'test-key', auth: region }).data;
+  assert.deepEqual(Object.keys(all.specialists).sort(), ['10702', '10884']);
+  assert.deepEqual(all.specialists['10702'], [
+    { s: 'ทันตกรรมจัดฟัน', e: 'Resident', st: 'ปฏิบัติงานอยู่', n: 2, b: 1 },
+    { s: 'วิทยาเอ็นโดดอนต์', e: 'ป.บัณฑิต', st: 'ลาศึกษาต่อ', n: 1, b: 0 }]);
+  assert.equal(all.specialistsAsOf, '2026-12-20');
+  const mine = as.post({ action: 'init', key: 'test-key', auth: hosp('10884') }).data;
+  assert.deepEqual(Object.keys(mine.specialists), ['10884']);
+});

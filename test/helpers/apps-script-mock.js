@@ -64,7 +64,7 @@ function gasGlobals(sheets, props, extra = {}) {
 const postFn = ctx => body => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(body) } }).getContent());
 
 /** Apps Script ของชีต SAP */
-export function createAppsScript({ apiKey = 'test-key' } = {}) {
+export function createAppsScript({ apiKey = 'test-key', specialists = null } = {}) {
   const sheets = {
     'รพ': new Sheet([['hcode'], ...master.hospitals.map(h => [h.code, h.name, h.tgt, LV.indexOf(h.tgt), h.province, h.hosLevel, ''])]),
     'เกณฑ์': new Sheet([['ระดับ'], ...CRIT, [], ['ที่มา: FINAL_SAP dent'], ['ทันตแพทย์: นับรวม part-time'], ['ระดับ S และ S+ ใส่ 7']]), // แถวหมายเหตุเหมือนชีตจริง
@@ -73,6 +73,7 @@ export function createAppsScript({ apiKey = 'test-key' } = {}) {
     'งานที่ทำไม่ได้': new Sheet([new Array(13).fill('h')]),
     'ประวัติบันทึก': new Sheet([new Array(10).fill('h')])
   };
+  if (specialists) sheets['ทันตแพทย์เฉพาะทาง'] = new Sheet(specialists);
   const props = apiKey ? { API_KEY: apiKey } : {};
   const ctx = gasGlobals(sheets, props);
   vm.runInContext(fs.readFileSync(root + 'apps-script/Code.gs', 'utf8'), ctx);
