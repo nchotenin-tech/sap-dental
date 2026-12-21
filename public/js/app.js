@@ -132,9 +132,9 @@ function boot(d,keepWork){
   if(MY && H_BY[MY]) cur=MY;                            // บัญชี รพ. ประเมินได้เฉพาะของตัวเอง
   if(!cur || !H_BY[cur]){ var saved=null; try{ saved=localStorage.getItem("sap-last-hosp"); }catch(e){} cur=(saved&&H_BY[saved])?saved:d.hospitals[0].code; }
   $("loading").hidden=true; $("tabs").hidden=false;
-  // บัญชี รพ.: เห็น Dashboard และการส่งข้อมูล เมื่อระบบส่งข้อมูลทั้งเขตมาให้ (ช่วงทดลอง) · หน้าอื่นของผู้ดูแลซ่อน
-  ["kpi","submit"].forEach(function(v){ $("tab-"+v).hidden=CAN_EDIT && d.hospitals.length<2; });
-  ["quality","wf","dash"].forEach(function(v){ $("tab-"+v).hidden=CAN_EDIT; });
+  // บัญชี รพ.: เห็น Dashboard การส่งข้อมูล และกำลังคนเฉพาะทาง เมื่อระบบส่งข้อมูลทั้งเขตมาให้ (ช่วงทดลอง) · หน้าอื่นของผู้ดูแลซ่อน
+  ["kpi","submit","wf"].forEach(function(v){ $("tab-"+v).hidden=CAN_EDIT && d.hospitals.length<2; });
+  ["quality","dash"].forEach(function(v){ $("tab-"+v).hidden=CAN_EDIT; });
   document.querySelectorAll(".navgroup").forEach(function(g){ g.hidden=!g.querySelector(".tab:not([hidden])"); });
   $("roBanner").hidden=CAN_EDIT;
   $("hospSel").disabled=!!MY||d.hospitals.length<2;
@@ -652,7 +652,10 @@ function renderWf(){
     tile("warn",sum("leave"),"ลาศึกษาต่อ (คน)")+
     tile("none",none.length+'<small> / '+HS.length+'</small>',"รพ. ที่ไม่มีทันตแพทย์เฉพาะทาง");
   var asof=DATA.specialistsAsOf?'ข้อมูล DentPS ณ '+fmtDay(DATA.specialistsAsOf)+' · ':'';
-  var bind=function(){ box.querySelectorAll("tr.click").forEach(function(tr){ tr.addEventListener("click",function(){ openHosp(tr.getAttribute("data-code")); }); }); };
+  var bind=function(){ box.querySelectorAll("tr.click").forEach(function(tr){ var c=tr.getAttribute("data-code");
+    if(!canOpen(c)){ tr.classList.remove("click"); return; }       // บัญชี รพ. เปิดได้เฉพาะของตัวเอง
+    if(c===MY) tr.classList.add("mine");
+    tr.addEventListener("click",function(){ openHosp(c); }); }); };
   if(!done.length){ box.innerHTML='<p class="knote">'+asof+'</p><div class="empty-state">ยังไม่มี รพ. ที่ยืนยันผลประเมิน จึงยังเทียบกับศักยภาพไม่ได้</div>'+gridCard(HS,ev,wf); bind(); return; }
 
   // A. 4 กลุ่มรายสาขา
