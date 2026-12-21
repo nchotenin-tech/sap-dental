@@ -454,3 +454,20 @@ tr.mine td{background:var(--primary-weak)}
   .navlabel{display:none}
   .sidenav .tab{width:auto;white-space:nowrap;padding:8px 10px;font-size:.86rem}
 }
+/* Dashboard: ทันตแพทย์เฉพาะทาง */
+.minitiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
+@media(max-width:640px){.minitiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.minitiles div{background:var(--surface-2);border:1px solid var(--border);border-radius:var(--r-sm);padding:10px 12px}
+.minitiles b{display:block;font-family:var(--display);font-size:1.4rem;line-height:1.1}
+.minitiles b small{font-size:.85rem;color:var(--muted)}
+.minitiles span{font-size:.76rem;color:var(--muted);font-weight:600}
+.hrows{display:flex;flex-direction:column;gap:7px}
+.hrow{display:grid;grid-template-columns:minmax(170px,250px) minmax(0,1fr) 210px;gap:10px;align-items:center;font-size:.85rem}
+@media(max-width:720px){.hrow{grid-template-columns:minmax(0,1fr) auto}.hrow .htrack{grid-column:1/-1;order:3}}
+.hrow .hl{display:flex;align-items:center;gap:4px;font-weight:600;min-width:0}
+.hrow .hr{font-size:.78rem;color:var(--muted);text-align:right;white-space:nowrap}
+.hrow .hr b{color:var(--fg);font-family:var(--display);font-size:.95rem}
+.htrack{display:flex;gap:2px;height:18px;align-items:stretch}
+.hseg{display:grid;place-items:center;font-size:.7rem;font-weight:700;color:#fff;border-radius:3px;min-width:3px;cursor:default}
+.hseg.leave,.hseg-leave{background:repeating-linear-gradient(135deg,var(--seg-draft) 0 3px,transparent 3px 6px);border:1px solid var(--seg-draft)}
+.cgroup.none{border-left-color:var(--border-strong)}

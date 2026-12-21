@@ -486,6 +486,8 @@ function renderKpi(){
   $("kMatrix").innerHTML=matrixHtml(done,ev);
   $("kDent").innerHTML=dentHtml(done,ev,G);
   $("kCats").innerHTML=catHtml(done,ev);
+  $("kSpecCard").hidden=!DATA.specialists;
+  if(DATA.specialists) $("kSpec").innerHTML=specCardHtml(HS);
 }
 function matrixHtml(done,ev){
   if(!done.length) return emptyMini("ยังไม่มี รพ. ที่ยืนยันผล");
@@ -743,6 +745,55 @@ function gridCard(HS,ev,wf){
   return '<div class="kcard"><div class="khead"><h2>ตาราง รพ. × สาขา</h2><p>ตัวเลข = ทันตแพทย์เฉพาะทางที่ปฏิบัติงาน · <sup>+n</sup> = ลาศึกษาต่อ · คลิกชื่อเพื่อเปิดแบบประเมิน</p></div>'+
     '<div class="slegend"><span><i class="sw gk-ok"></i>ทำได้ครบ</span><span><i class="sw gk-bad"></i>ทำไม่ได้ กระทบเกณฑ์</span><span><i class="sw gk-opt"></i>ทำไม่ได้ ไม่กระทบเกณฑ์</span><span><i class="sw gk-na"></i>ไม่มีงานในระดับเป้าหมาย</span><span><i class="sw gk-u"></i>ยังไม่ยืนยันผล</span></div>'+
     '<div class="tablewrap gridwrap">'+t+'</tbody></table></div></div>';
+}
+
+/* Dashboard: ทันตแพทย์เฉพาะทางจาก DentPS แยกสาขา (แท่งแบ่งตามจังหวัดเมื่อดูทั้งเขต) */
+function specCardHtml(HS){
+  var allProv=provinces(), multi=allProv.length>1 && ($("fProv").value||"all")==="all";
+  var catOf={}; CATS.forEach(function(c){ catOf[c.cat]=c; });
+  var S={}, tot={active:0,board:0,leave:0}, withSpec=0;
+  HS.forEach(function(h){
+    var any=false;
+    (DATA.specialists[h.code]||[]).forEach(function(r){
+      var x=S[r.s]||(S[r.s]={s:r.s,cat:DENTPS_CAT[r.s]||0,n:0,board:0,leave:0,byProv:{},hs:{}});
+      if(r.st===DENTPS_LEAVE){ x.leave+=r.n; tot.leave+=r.n; return; }
+      x.n+=r.n; tot.active+=r.n; any=true;
+      if(r.b){ x.board+=r.n; tot.board+=r.n; }
+      x.byProv[h.province]=(x.byProv[h.province]||0)+r.n;
+      x.hs[h.code]=h;
+    });
+    if(any) withSpec++;
+  });
+  var list=Object.keys(S).map(function(k){ return S[k]; });
+  if(!list.length) return emptyMini("ไม่มีทันตแพทย์เฉพาะทางใน DentPS ของ รพ. ที่เลือก");
+  var max=Math.max.apply(null,list.map(function(x){ return x.n+x.leave; }).concat([1]));
+  var colorOf=function(p){ return SERIES_COLORS[allProv.indexOf(p)%4]; };
+  var label=function(x){ return x.cat?x.cat+". "+shortCat(catOf[x.cat]?catOf[x.cat].n:x.s):x.s; };
+  var row=function(x){
+    var hs=Object.keys(x.hs).map(function(k){ return x.hs[k]; });
+    var segs=multi?allProv.filter(function(p){ return x.byProv[p]; }).map(function(p){
+        var n=x.byProv[p];
+        return '<div class="hseg" style="width:'+(n/max*100)+'%;background:'+colorOf(p)+'"'+tipAttr('<b>'+esc(label(x))+' · จ.'+esc(p)+' '+n+' คน</b><br><small>'+esc(nameList(hs.filter(function(h){ return h.province===p; })))+'</small>')+'>'+(n/max>=0.05?n:"")+'</div>';
+      }).join("")
+      :(x.n?'<div class="hseg" style="width:'+(x.n/max*100)+'%;background:var(--ser-1)"'+tipAttr('<b>'+esc(label(x))+' '+x.n+' คน</b><br><small>'+esc(nameList(hs))+'</small>')+'>'+(x.n/max>=0.05?x.n:"")+'</div>':'');
+    if(x.leave) segs+='<div class="hseg leave" style="width:'+(x.leave/max*100)+'%"'+tipAttr('<b>'+esc(label(x))+' · ลาศึกษาต่อ '+x.leave+' คน</b>')+'></div>';
+    return '<div class="hrow"><span class="hl">'+(x.cat?specIcon(x.cat,"spec-ic xs"):'<span class="spec-ic xs"></span>')+'<span>'+esc(label(x))+'</span></span>'+
+      '<div class="htrack">'+segs+'</div><span class="hr"><b>'+x.n+'</b> คน · '+hs.length+' รพ.'+(x.board?' · board '+x.board:'')+(x.leave?' · ลาศึกษา '+x.leave:'')+'</span></div>';
+  };
+  var groups=[["main","สาขาหลัก"],["other","สาขารอง (งานเฉพาะทางอื่น)"],["none","สาขาอื่นที่ไม่ตรงหมวดงาน SAP"]].map(function(g){
+    var rows=list.filter(function(x){ var c=catOf[x.cat]; return g[0]==="none"?!c:(c&&c.g===g[0]); })
+      .sort(function(a,b){ return (b.n+b.leave)-(a.n+a.leave) || a.cat-b.cat; });
+    return rows.length?'<div class="cgroup '+g[0]+'"><div class="cghead"><h3>'+g[1]+'</h3></div><div class="hrows">'+rows.map(row).join("")+'</div></div>':'';
+  }).join("");
+  var legend='<div class="slegend">'+(multi?allProv.filter(function(p){ return HS.some(function(h){ return h.province===p; }); }).map(function(p){ return '<span><i class="sw" style="background:'+colorOf(p)+'"></i>จ.'+esc(p)+'</span>'; }).join(""):'<span><i class="sw" style="background:var(--ser-1)"></i>ปฏิบัติงาน</span>')+
+    '<span><i class="sw hseg-leave"></i>ลาศึกษาต่อ</span></div>';
+  return '<div class="minitiles">'+
+      '<div><b>'+tot.active+'</b><span>ปฏิบัติงาน (คน)</span></div>'+
+      '<div><b>'+tot.board+'</b><span>มีวุฒิบัตร (คน)</span></div>'+
+      '<div><b>'+tot.leave+'</b><span>ลาศึกษาต่อ (คน)</span></div>'+
+      '<div><b>'+withSpec+'<small> / '+HS.length+'</small></b><span>รพ. ที่มีทันตแพทย์เฉพาะทาง</span></div></div>'+
+    legend+'<div class="cgroups">'+groups+'</div>'+
+    '<p class="knote">'+(DATA.specialistsAsOf?'ข้อมูล DentPS ณ '+fmtDay(DATA.specialistsAsOf)+' · ':'')+'คนที่มีหลายหลักสูตรในสาขาเดียวกันนับแยกตามหลักสูตร · ชี้ที่แท่งเพื่อดูรายชื่อ รพ.</p>';
 }
 
 /* ---------- การส่งข้อมูล ---------- */
