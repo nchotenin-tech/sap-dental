@@ -18,15 +18,6 @@
     <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5.5c-1.8-1.6-4.5-1.8-6-.2-2 2.1-1 6 .8 9.4C8 16.8 9 19.5 10.2 20c1 .4 1.3-1.2 1.8-1.2s.8 1.6 1.8 1.2c1.2-.5 2.2-3.2 3.4-5.3 1.8-3.4 2.8-7.3.8-9.4-1.5-1.6-4.2-1.4-6 .2Z"/></svg></div>
     <div><b>SAP ทันตกรรม</b><span>แบบประเมินตนเองรายงาน · เขตสุขภาพที่ 9</span></div>
   </div>
-  <div class="tabs" role="tablist" id="tabs" hidden>
-    <button class="tab" role="tab" aria-selected="true" data-view="assess" id="tab-assess">ประเมิน</button>
-    <button class="tab" role="tab" aria-selected="false" data-view="kpi" id="tab-kpi">Dashboard</button>
-    <button class="tab" role="tab" aria-selected="false" data-view="submit" id="tab-submit">การส่งข้อมูล</button>
-    <button class="tab" role="tab" aria-selected="false" data-view="quality" id="tab-quality">คุณภาพข้อมูล</button>
-    <button class="tab" role="tab" aria-selected="false" data-view="wf" id="tab-wf">กำลังคนเฉพาะทาง</button>
-    <button class="tab" role="tab" aria-selected="false" data-view="dash" id="tab-dash">รายงานราย รพ.</button>
-    <button class="tab" role="tab" aria-selected="false" data-view="ref" id="tab-ref">เกณฑ์อ้างอิง</button>
-  </div>
   <div class="userbox" id="userBox" hidden>
     <span class="uname"><b id="userName"></b><small id="userRole"></small></span>
     <button class="btn-mini" id="logoutBtn" type="button">ออกจากระบบ</button>
@@ -34,7 +25,23 @@
   <button class="icbtn" id="themeBtn" title="สลับโหมดสว่าง/มืด" aria-label="สลับธีม"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z"/></svg></button>
 </div></div>
 
-<div class="wrap">
+<div class="wrap layout">
+<nav class="sidenav" id="tabs" role="tablist" aria-label="เมนู" hidden>
+  <div class="navgroup"><div class="navlabel">แบบประเมิน</div>
+    <button class="tab" role="tab" aria-selected="true" data-view="assess" id="tab-assess"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6v3H9z"/><path d="M9 5H6v15h12V5h-3"/><path d="M9 12l2 2 4-4"/></svg><span>ประเมิน</span></button>
+    <button class="tab" role="tab" aria-selected="false" data-view="ref" id="tab-ref"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/><path d="M8 7h7M8 11h7"/></svg><span>เกณฑ์อ้างอิง</span></button>
+  </div>
+  <div class="navgroup"><div class="navlabel">ภาพรวมเขต</div>
+    <button class="tab" role="tab" aria-selected="false" data-view="kpi" id="tab-kpi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Dashboard</span></button>
+    <button class="tab" role="tab" aria-selected="false" data-view="submit" id="tab-submit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg><span>การส่งข้อมูล</span></button>
+  </div>
+  <div class="navgroup"><div class="navlabel">สำหรับผู้ดูแล</div>
+    <button class="tab" role="tab" aria-selected="false" data-view="quality" id="tab-quality"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg><span>คุณภาพข้อมูล</span></button>
+    <button class="tab" role="tab" aria-selected="false" data-view="wf" id="tab-wf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c3 0 5 2.2 5 5"/></svg><span>กำลังคนเฉพาะทาง</span></button>
+    <button class="tab" role="tab" aria-selected="false" data-view="dash" id="tab-dash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h7M9 17h7"/></svg><span>รายงานราย รพ.</span></button>
+  </div>
+</nav>
+<main class="main">
   <section class="view" id="view-login" hidden>
     <form class="loginbox" id="loginForm" autocomplete="on" novalidate>
       <h1>เข้าสู่ระบบ</h1>
@@ -94,7 +101,7 @@
     </div>
     <div class="sect">
       <div class="sect-head">
-        <div><h2>รายชื่อโรงพยาบาล</h2><p>คลิกแถวเพื่อเปิดแบบประเมิน · ร่างที่ไม่ได้บันทึกเกิน 7 วันมีป้าย "ค้าง"</p></div>
+        <div><h2>รายชื่อโรงพยาบาล</h2><p>คลิกแถวเพื่อเปิดแบบประเมิน (เฉพาะ รพ. ที่บัญชีนี้มีสิทธิ์) · ร่างที่ไม่ได้บันทึกเกิน 7 วันมีป้าย "ค้าง"</p></div>
         <div class="filters"><select id="sFilter" aria-label="กรองสถานะ"></select><button class="btn btn-ghost" id="sCopy">คัดลอกรายชื่อที่ยังไม่ยืนยัน</button></div>
       </div>
       <div class="copyfb" id="sCopyFallback"></div>
@@ -183,6 +190,7 @@
   </section>
 
   <div class="foot">แบบประเมินตนเอง SAP ทันตกรรม · เขตสุขภาพที่ 9 · ข้อมูลบันทึกใน Google Sheet</div>
+</main>
 </div>
 <div class="toast" id="toast" hidden></div>
 <div class="tip" id="tip" role="tooltip" hidden></div>

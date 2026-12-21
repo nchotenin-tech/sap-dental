@@ -76,11 +76,12 @@ test('ไม่มี session หรือ session ปลอม/หมดอา�
   assert.equal(await verify('garbage', 's'), null);
 });
 
-test('รพ. เห็นเฉพาะของตัวเอง และบันทึกได้เฉพาะของตัวเอง', async () => {
+test('รพ. บันทึกได้เฉพาะของตัวเอง (ช่วงทดลองเห็นข้อมูลทั้งเขต)', async () => {
   const { sap } = wire();
   const { cookie } = await loginCookie('10970', 'hos10970');
   const init = await (await req('/api/init', { headers: { cookie } })).json();
-  assert.deepEqual(init.data.hospitals.map(h => h.code), ['10970']);
+  assert.equal(init.data.hospitals.length, 90);
+  assert.equal(init.data.myCode, '10970');
   assert.equal(init.data.canEdit, true);
   const ok = await req('/api/save', post('/api/save', good, { cookie }));
   assert.equal(ok.status, 200, JSON.stringify(await ok.clone().json()));

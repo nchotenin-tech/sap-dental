@@ -1,7 +1,7 @@
 /* หน้าเว็บแบบประเมิน SAP ทันตกรรม: เรียกข้อมูลผ่าน /api ของ Cloudflare Worker */
 "use strict";
 var DATA=null, LV=[], CATS=[], ITEM_BY_ID={}, H_BY={};
-var USER=null, CAN_EDIT=false, logoutArmed=false;
+var USER=null, CAN_EDIT=false, MY="", logoutArmed=false;
 var work={};       // code -> working copy {ticks:{}, total, post, board, assessor, position, status, updatedAt, dirty}
 var cur=null, saving=false;
 var openState={};
@@ -112,7 +112,7 @@ function load(keepWork){
 }
 function boot(d,keepWork){
   if(!d.hospitals.length){ $("loading").hidden=true; $("loadError").hidden=false; $("loadError").textContent="ไม่พบโรงพยาบาลของบัญชีนี้ในชีต รพ ของระบบ SAP กรุณาติดต่อผู้ดูแลระบบ"; return; }
-  DATA=d; LV=d.criteria.map(function(c){return c.level;}); CAN_EDIT=!!d.canEdit;
+  DATA=d; LV=d.criteria.map(function(c){return c.level;}); CAN_EDIT=!!d.canEdit; MY=CAN_EDIT?String(d.myCode||""):"";
   ITEM_BY_ID={}; d.items.forEach(function(it){ ITEM_BY_ID[it.id]=it; });
   var map={}; CATS=[];
   d.items.forEach(function(it){
@@ -129,11 +129,15 @@ function boot(d,keepWork){
       assessor:r.assessor||"",position:r.position||"",status:r.status||"",updatedAt:r.updatedAt||"",dirty:false};
   });
   var first=!cur;
+  if(MY && H_BY[MY]) cur=MY;                            // บัญชี รพ. ประเมินได้เฉพาะของตัวเอง
   if(!cur || !H_BY[cur]){ var saved=null; try{ saved=localStorage.getItem("sap-last-hosp"); }catch(e){} cur=(saved&&H_BY[saved])?saved:d.hospitals[0].code; }
   $("loading").hidden=true; $("tabs").hidden=false;
-  ADMIN_VIEWS.forEach(function(v){ $("tab-"+v).hidden=CAN_EDIT; });   // โรงพยาบาลเห็นเฉพาะของตัวเอง ไม่มีหน้าภาพรวม
+  // บัญชี รพ.: เห็น Dashboard และการส่งข้อมูล เมื่อระบบส่งข้อมูลทั้งเขตมาให้ (ช่วงทดลอง) · หน้าอื่นของผู้ดูแลซ่อน
+  ["kpi","submit"].forEach(function(v){ $("tab-"+v).hidden=CAN_EDIT && d.hospitals.length<2; });
+  ["quality","wf","dash"].forEach(function(v){ $("tab-"+v).hidden=CAN_EDIT; });
+  document.querySelectorAll(".navgroup").forEach(function(g){ g.hidden=!g.querySelector(".tab:not([hidden])"); });
   $("roBanner").hidden=CAN_EDIT;
-  $("hospSel").disabled=d.hospitals.length<2;
+  $("hospSel").disabled=!!MY||d.hospitals.length<2;
   renderSel(); fillFilters(); renderRule();
   $("loadedAt").textContent="ข้อมูล ณ "+fmtTime(d.loadedAt);
   go(first?(CAN_EDIT?"assess":"kpi"):(currentView()||"assess"));
@@ -166,7 +170,8 @@ function renderSel(){
     var w=work[h.code], mark=w.dirty?" • ยังไม่บันทึก":(w.status==="ยืนยันแล้ว"?" ✓":(w.status==="ร่าง"?" (ร่าง)":""));
     return '<option value="'+esc(h.code)+'">'+esc(h.name)+' — เป้าหมาย '+LV[h.tgt]+mark+'</option>';
   };
-  var provs=provinces();
+  var provs=MY?[]:provinces();
+  if(MY){ sel.innerHTML=opt(H_BY[MY]); sel.value=cur; return; }
   sel.innerHTML=provs.length>1 ? provs.map(function(p){ return '<optgroup label="จ.'+esc(p)+'">'+DATA.hospitals.filter(function(h){return h.province===p;}).map(opt).join("")+'</optgroup>'; }).join("")
     : DATA.hospitals.map(opt).join("");
   sel.value=cur;
@@ -468,7 +473,8 @@ function renderKpi(){
     tile("all",done.length+'<small> / '+HS.length+'</small>',"รพ. ยืนยันผลแล้ว ("+pct(done.length,HS.length)+")")+
     tile("ok",pass.length,"ผ่านเกณฑ์ระดับเป้าหมาย ("+pct(pass.length,done.length)+" ของที่ยืนยัน)")+
     tile("bad",done.length-pass.length,"ยังไม่ผ่าน ต้องพัฒนา")+
-    tile("warn",flagged.length,"มีข้อมูลควรตรวจทาน");
+    (MY?tile("warn",HS.filter(function(h){ return stateOf(h)==="draft"; }).length,"บันทึกร่าง ยังไม่ยืนยัน")   // บัญชี รพ. ไม่เห็นผลตรวจคุณภาพของ รพ. อื่น
+      :tile("warn",flagged.length,"มีข้อมูลควรตรวจทาน"));
   var G=groupsOf(HS);
   var segs=[{key:"pass",label:"ผ่าน",cls:"s-ok"},{key:"fail",label:"ยังไม่ผ่าน",cls:"s-bad"},{key:"draft",label:"ร่าง",cls:"s-draft"},{key:"none",label:"ยังไม่ประเมิน",cls:"s-none"}];
   var rows=splitRows(G,HS,function(h){ var s=stateOf(h); return s==="done"?(ev[h.code].pass?"pass":"fail"):s; },["pass","fail","draft","none"],
@@ -798,7 +804,7 @@ function renderSubmitTable(HS){
   var pill={done:'<span class="spill sp-ok">ยืนยันแล้ว</span>',draft:'<span class="spill sp-draft">บันทึกร่าง</span>',none:'<span class="spill sp-none">ยังไม่เริ่ม</span>'};
   var t='<thead><tr><th>โรงพยาบาล</th>'+(multi?'<th>จังหวัด</th>':'')+'<th>ระดับ รพ.</th><th>เป้าหมาย</th><th>สถานะ</th><th>ผู้ประเมิน</th><th>บันทึกล่าสุด</th><th>ยืนยันครั้งแรก</th><th>บันทึก (ครั้ง)</th></tr></thead><tbody>';
   list.forEach(function(h){ var s=stateOf(h), r=DATA.records[h.code]||{}, age=s==="draft"?daysSince(r.updatedAt):0;
-    t+='<tr class="click" data-code="'+esc(h.code)+'"><td><b>'+esc(h.name)+'</b></td>'+(multi?'<td>'+esc(h.province)+'</td>':'')+
+    t+='<tr class="'+(canOpen(h.code)?"click":"")+(h.code===MY?" mine":"")+'" data-code="'+esc(h.code)+'"><td><b>'+esc(h.name)+'</b></td>'+(multi?'<td>'+esc(h.province)+'</td>':'')+
       '<td class="num">'+esc(h.hosLevel||"-")+'</td><td class="num"><span class="lvb">'+LV[h.tgt]+'</span></td><td>'+pill[s]+(age>=STALE_DAYS?'<span class="stale">ค้าง '+age+' วัน</span>':'')+'</td>'+
       '<td>'+esc(r.assessor||"")+(r.position?'<br><small style="color:var(--muted)">'+esc(r.position)+'</small>':'')+'</td>'+
       '<td>'+fmtTime(r.updatedAt)+'</td><td>'+fmtTime(r.confirmedAt)+'</td><td class="num">'+(r.saveCount||"")+'</td></tr>';
@@ -806,7 +812,8 @@ function renderSubmitTable(HS){
   $("sTable").innerHTML=t+'</tbody>';
   $("sTable").querySelectorAll("tr.click").forEach(function(tr){ tr.addEventListener("click",function(){ openHosp(tr.getAttribute("data-code")); }); });
 }
-function openHosp(code){ cur=code; $("hospSel").value=cur; go("assess"); }
+function canOpen(code){ return !MY||code===MY; }
+function openHosp(code){ if(!canOpen(code)) return; cur=code; $("hospSel").value=cur; go("assess"); }
 function pendingText(){
   var HS=dashHospitals(), lines=["โรงพยาบาลที่ยังไม่ยืนยันผลแบบประเมิน SAP ทันตกรรม","ข้อมูล ณ "+fmtTime(DATA.loadedAt),""], any=false;
   provinces().forEach(function(p){
@@ -917,7 +924,7 @@ function renderRef(){
 var VIEWS=["assess","kpi","submit","quality","wf","dash","ref"];
 function currentView(){ for(var i=0;i<VIEWS.length;i++) if($("tab-"+VIEWS[i]).getAttribute("aria-selected")==="true") return VIEWS[i]; return "assess"; }
 function go(v){
-  if(CAN_EDIT && ADMIN_VIEWS.indexOf(v)>=0) v="assess";
+  if($("tab-"+v).hidden) v="assess";
   VIEWS.forEach(function(x){ $("view-"+x).hidden=x!==v; $("tab-"+x).setAttribute("aria-selected",x===v?"true":"false"); });
   $("adminBar").hidden=ADMIN_VIEWS.indexOf(v)<0;
   $("tip").hidden=true;

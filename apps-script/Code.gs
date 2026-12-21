@@ -29,6 +29,12 @@ var STATUS_DRAFT = 'ร่าง';
 var STATUS_DONE = 'ยืนยันแล้ว';
 var LEVELS = ['S', 'S+', 'A', 'A+', 'P', 'P+'];
 
+/**
+ * ช่วงทดลอง: บัญชี รพ. เห็นข้อมูลทั้งเขต เพื่อดู Dashboard และการส่งข้อมูล (บันทึกได้เฉพาะ รพ. ของตัวเองเหมือนเดิม)
+ * เปลี่ยนเป็น false แล้ว Deploy เวอร์ชันใหม่ เมื่อต้องการให้ รพ. เห็นเฉพาะของตัวเอง
+ */
+var HOSPITAL_SEES_REGION = true;
+
 /* --------------------------------------------------------------------- API */
 /*
  * หน้าเว็บอยู่บน Cloudflare Workers ส่วนสคริปต์นี้ทำหน้าที่เป็น API อ่าน/เขียน Google Sheet
@@ -234,7 +240,10 @@ function scope_(auth, hospitals) {
   if (!auth || !auth.type) throw new Error('ต้องเข้าสู่ระบบก่อน');
   if (auth.type === 'เขต') return hospitals;
   if (auth.type === 'จังหวัด') return hospitals.filter(function (h) { return h.province === str_(auth.province); });
-  if (auth.type === 'รพ.') return hospitals.filter(function (h) { return h.code === str_(auth.hcode); });
+  if (auth.type === 'รพ.') {
+    var mine = hospitals.filter(function (h) { return h.code === str_(auth.hcode); });
+    return HOSPITAL_SEES_REGION && mine.length ? hospitals : mine;
+  }
   throw new Error('ประเภทผู้ใช้ไม่ถูกต้อง');
 }
 
@@ -274,6 +283,7 @@ function getInitData(auth) {
       return { code: h.code, name: h.name, tgt: h.tgt, province: h.province, hosLevel: h.hosLevel };
     }),
     canEdit: auth.type === 'รพ.',
+    myCode: auth.type === 'รพ.' ? str_(auth.hcode) : '',
     records: records,
     loadedAt: new Date().toISOString()
   };
@@ -526,5 +536,7 @@ function checkStructure() {
         : 'ยังไม่มีชีต "' + SHEET.SPEC + '" (ไม่บังคับ)');
     } catch (e) { msgs.push('ข้อผิดพลาด: ' + e.message); }
   }
-  SpreadsheetApp.getUi().alert(msgs.join('\n'));
+  Logger.log(msgs.join('\n'));
+  try { SpreadsheetApp.getUi().alert(msgs.join('\n')); }
+  catch (e) { /* เรียกจากหน้าแก้ไขสคริปต์: ไม่มีหน้าต่างให้แสดง ดูผลใน "บันทึกการดำเนินการ" แทน */ }
 }

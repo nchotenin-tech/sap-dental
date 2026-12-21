@@ -30,10 +30,18 @@ test('ขอบเขตข้อมูลตามประเภทผู้�
   const as = createAppsScript();
   const save = code => as.post({ action: 'save', key: 'test-key', auth: hosp(code), payload: { code, ticks: [], total: 3, post: 1, board: 0, status: 'ยืนยันแล้ว', ...who } });
   save('10970'); save('10884');                                     // ชัยภูมิ และ นครราชสีมา
+  as.ctx.HOSPITAL_SEES_REGION = false;
   const mine = as.post({ action: 'init', key: 'test-key', auth: hosp('10970') }).data;
   assert.deepEqual(mine.hospitals.map(h => h.code), ['10970']);
   assert.deepEqual(Object.keys(mine.records), ['10970']);
   assert.equal(mine.canEdit, true);
+  assert.equal(mine.myCode, '10970');
+  as.ctx.HOSPITAL_SEES_REGION = true;                               // ช่วงทดลอง: รพ. เห็นทั้งเขต แต่บันทึกได้เฉพาะของตัวเอง
+  const trial = as.post({ action: 'init', key: 'test-key', auth: hosp('10970') }).data;
+  assert.equal(trial.hospitals.length, 90);
+  assert.deepEqual(Object.keys(trial.records).sort(), ['10884', '10970']);
+  assert.equal(trial.myCode, '10970');
+  assert.equal(trial.canEdit, true);
   const cpm = as.post({ action: 'init', key: 'test-key', auth: prov('ชัยภูมิ') }).data;
   assert.equal(cpm.hospitals.length, 16);
   assert.ok(cpm.hospitals.every(h => h.province === 'ชัยภูมิ'));
@@ -125,6 +133,7 @@ test('ทันตแพทย์เฉพาะทางจาก DentPS: ไ�
     { s: 'ทันตกรรมจัดฟัน', e: 'Resident', st: 'ปฏิบัติงานอยู่', n: 2, b: 1 },
     { s: 'วิทยาเอ็นโดดอนต์', e: 'ป.บัณฑิต', st: 'ลาศึกษาต่อ', n: 1, b: 0 }]);
   assert.equal(all.specialistsAsOf, '2026-12-20');
+  as.ctx.HOSPITAL_SEES_REGION = false;
   const mine = as.post({ action: 'init', key: 'test-key', auth: hosp('10884') }).data;
   assert.deepEqual(Object.keys(mine.specialists), ['10884']);
 });
