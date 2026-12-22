@@ -4,7 +4,7 @@ var DATA=null, LV=[], CATS=[], ITEM_BY_ID={}, H_BY={};
 var USER=null, CAN_EDIT=false, MY="", logoutArmed=false;
 var work={};       // code -> working copy {ticks:{}, total, post, board, assessor, position, status, updatedAt, dirty}
 var cur=null, saving=false;
-var openState={};
+var openState={}, showNext={};   // showNext[code] = แสดงงานระดับถัดไป (ไม่บังคับ)
 var $=function(id){return document.getElementById(id);};
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
 function fmtTime(iso){ if(!iso) return ""; try{ return new Date(iso).toLocaleString("th-TH",{dateStyle:"medium",timeStyle:"short"}); }catch(e){ return iso; } }
@@ -125,7 +125,8 @@ function boot(d,keepWork){
     if(keepWork && work[h.code] && work[h.code].dirty) return;
     var r=d.records[h.code]||{};
     var ticks={}; (r.ticks||[]).forEach(function(id){ ticks[id]=true; });
-    work[h.code]={ticks:ticks,total:r.total==null?null:r.total,post:r.post==null?null:r.post,board:r.board==null?null:r.board,
+    var extra={}; (r.extra||[]).forEach(function(id){ if(ITEM_BY_ID[id]&&ITEM_BY_ID[id].lv===h.tgt+1) extra[id]=true; });
+    work[h.code]={ticks:ticks,extra:extra,total:r.total==null?null:r.total,post:r.post==null?null:r.post,board:r.board==null?null:r.board,
       assessor:r.assessor||"",position:r.position||"",status:r.status||"",updatedAt:r.updatedAt||"",dirty:false};
   });
   var first=!cur;
@@ -189,6 +190,14 @@ function catStatus(x,res){
 function renderAssess(){
   var h=H_BY[cur], ti=h.tgt, w=work[cur], res=evalHosp(h);
   $("tgtLbl").textContent=LV[ti];
+  var hasNext=ti<LV.length-1, nExtra=Object.keys(w.extra).length;
+  if(showNext[cur]===undefined) showNext[cur]=nExtra>0;
+  var nextOn=hasNext && (showNext[cur] || nExtra>0);
+  $("nextBar").hidden=!hasNext || (!CAN_EDIT && !nExtra);
+  if(hasNext){ $("nextLbl").textContent=LV[ti+1]; $("showNext").checked=nextOn; $("showNext").disabled=!CAN_EDIT; }
+  var rec0=DATA.records[cur];
+  $("freshNote").hidden=!CAN_EDIT || !!rec0 || w.dirty;
+  $("flipNote").hidden=!CAN_EDIT || !rec0 || !(rec0.saveCount>0) || lsGet("sapd_tickflip_ok")==="1";
   $("howtoScope").textContent= ti===0 ? "แสดงงานระดับ S (ระดับเป้าหมายของ รพ.)" : "แสดงงานตั้งแต่ระดับ S ถึง "+LV[ti]+" (ระดับเป้าหมายของ รพ.) ระดับที่สูงกว่าต้องทำงานของระดับต่ำกว่าได้ด้วย";
   var html="";
   CATS.forEach(function(c,ci){
@@ -205,10 +214,10 @@ function renderAssess(){
     for(var lv=0;lv<=ti;lv++){
       var items=c.items.filter(function(it){return it.lv===lv;});
       if(items.length){
-        html+='<div class="lvgroup"><div class="lvhead"><span class="lvb">'+LV[lv]+'</span><span>ติ๊กเลือก งานระดับ '+LV[lv]+' <span class="cantword">ที่ยังทำไม่ได้</span></span></div><div class="items">';
+        html+='<div class="lvgroup"><div class="lvhead"><span class="lvb">'+LV[lv]+'</span><span>งานระดับ '+LV[lv]+' · เอาติ๊กออกถ้า <span class="cantword">ยังทำไม่ได้</span></span></div><div class="items">';
         items.forEach(function(it){
-          var on=!!w.ticks[it.id];
-          html+='<label class="item'+(on?" is-cant":"")+'" for="chk-'+esc(it.id)+'"><input type="checkbox" id="chk-'+esc(it.id)+'" data-id="'+esc(it.id)+'"'+(on?" checked":"")+(CAN_EDIT?"":" disabled")+'>'+
+          var cant=!!w.ticks[it.id];                        // ข้อมูลเก็บ "งานที่ทำไม่ได้" เหมือนเดิม หน้าจอแสดง ☑ = ทำได้
+          html+='<label class="item'+(cant?" is-cant":"")+'" for="chk-'+esc(it.id)+'"><input type="checkbox" id="chk-'+esc(it.id)+'" data-id="'+esc(it.id)+'"'+(cant?"":" checked")+(CAN_EDIT?"":" disabled")+' aria-label="ทำได้">'+
                 '<span class="txt">'+esc(it.text)+'</span><span class="cant">ทำไม่ได้</span></label>';
         });
         html+='</div></div>';
@@ -217,6 +226,18 @@ function renderAssess(){
       }
     }
     if(noNew.length) html+='<div class="samenote">ระดับ '+noNew.join(", ")+' ไม่มีงานเพิ่มจากระดับก่อนหน้า</div>';
+    if(nextOn){
+      var nx=c.items.filter(function(it){ return it.lv===ti+1; });
+      if(nx.length){
+        html+='<div class="lvgroup next"><div class="lvhead"><span class="lvb nx">'+LV[ti+1]+'</span><span>งานระดับ '+LV[ti+1]+' (สูงกว่าเป้าหมาย) ติ๊กเฉพาะงาน <span class="canword">ที่ทำได้</span></span></div><div class="items">';
+        nx.forEach(function(it){
+          var on=!!w.extra[it.id];
+          html+='<label class="item nx'+(on?" is-can":"")+'" for="nx-'+esc(it.id)+'"><input type="checkbox" id="nx-'+esc(it.id)+'" data-extra="'+esc(it.id)+'"'+(on?" checked":"")+(CAN_EDIT?"":" disabled")+'>'+
+                '<span class="txt">'+esc(it.text)+'</span><span class="can">ทำได้</span></label>';
+        });
+        html+='</div></div>';
+      } else if(x.shown>0) html+='<div class="samenote">ระดับ '+LV[ti+1]+' ไม่มีงานเพิ่มในสาขานี้</div>';
+    }
     html+='</div></details>';
   });
   $("catList").innerHTML=html;
@@ -234,7 +255,7 @@ function renderAssess(){
 }
 function numField(f,label,v){ return '<label class="field" for="f_'+f+'">'+label+' <input type="number" inputmode="numeric" min="0" id="f_'+f+'" value="'+(v==null?"":v)+'"></label>'; }
 function txtField(f,label,v,req,type){ return '<label class="field" for="f_'+f+'"><span>'+label+(req?' <span class="req">*</span>':'')+'</span><input type="'+(type||"text")+'" id="f_'+f+'" value="'+esc(v)+'" autocomplete="off"></label>'; }
-function markDirty(){ var w=work[cur]; if(!w.dirty){ w.dirty=true; renderSel(); } renderSaved(); }
+function markDirty(){ if(confirmArmed!==null) disarmConfirm(); var w=work[cur]; if(!w.dirty){ w.dirty=true; renderSel(); } renderSaved(); }
 function renderSaved(){
   var w=work[cur], el=$("savedAt");
   if(w.dirty){ el.className="savedat dirty"; el.textContent="มีการแก้ไขที่ยังไม่บันทึก"; }
@@ -245,10 +266,17 @@ function renderSaved(){
   $("draftBtn").hidden=w.status==="ยืนยันแล้ว";
 }
 $("catList").addEventListener("change",function(e){
-  var t=e.target; if(!t.matches('input[type="checkbox"][data-id]')) return;
+  var t=e.target;
+  if(t.matches('input[type="checkbox"][data-extra]')){
+    var xid=t.getAttribute("data-extra");
+    if(t.checked) work[cur].extra[xid]=true; else delete work[cur].extra[xid];
+    t.closest(".item").classList.toggle("is-can",t.checked);
+    markDirty(); renderResult(); return;
+  }
+  if(!t.matches('input[type="checkbox"][data-id]')) return;
   var id=t.getAttribute("data-id");
-  if(t.checked) work[cur].ticks[id]=true; else delete work[cur].ticks[id];
-  t.closest(".item").classList.toggle("is-cant",t.checked);
+  if(t.checked) delete work[cur].ticks[id]; else work[cur].ticks[id]=true;   // ☑ = ทำได้
+  t.closest(".item").classList.toggle("is-cant",!t.checked);
   markDirty();
   var res=evalHosp(H_BY[cur]);
   CATS.forEach(function(c,ci){ var x=res.perCat[c.cat], cnt=$("cnt-"+ci), cs=$("cst-"+ci); if(!cnt) return;
@@ -260,9 +288,32 @@ function setAllOpen(open){
   document.querySelectorAll("#catList details.cat").forEach(function(d){ d.open=open; openState[cur+"|"+d.getAttribute("data-ci")]=open; });
 }
 $("collapseAll").addEventListener("click",function(){ setAllOpen(false); });
+$("flipOk").addEventListener("click",function(){ lsSet("sapd_tickflip_ok","1"); $("flipNote").hidden=true; });
+$("showNext").addEventListener("change",function(e){
+  var w=work[cur], n=Object.keys(w.extra).length;
+  showNext[cur]=e.target.checked;
+  if(!e.target.checked && n){ w.extra={}; markDirty(); toast("ล้างงานระดับ "+LV[H_BY[cur].tgt+1]+" ที่เลือกไว้ "+n+" งานแล้ว (ยังไม่บันทึก)"); }
+  renderAssess();
+});
 $("expandAll").addEventListener("click",function(){ setAllOpen(true); });
 $("catList").addEventListener("toggle",function(e){ var d=e.target; if(d.matches&&d.matches("details.cat")) openState[cur+"|"+d.getAttribute("data-ci")]=d.open; },true);
 
+/* ก่อนยืนยัน: สรุปให้ดูก่อน แล้วกดยืนยันอีกครั้ง (กันการกดผ่านโดยไม่ได้ไล่ดู เพราะค่าเริ่มต้นคือทำได้ทุกงาน) */
+var confirmArmed=null, confirmT=null;
+function armConfirm(h,w){
+  var res=evalHosp(h), cantN=0, cats=0, full=0;
+  CATS.forEach(function(c){ var x=res.perCat[c.cat]; if(!x.shown) return; cantN+=x.ticked.length; if(x.ticked.length) cats++; else full++; });
+  var nx=Object.keys(w.extra).length;
+  confirmArmed=cur; clearTimeout(confirmT); confirmT=setTimeout(disarmConfirm,20000);
+  $("confirmBtn").textContent="กดอีกครั้งเพื่อยืนยัน"; $("confirmBtn").classList.add("armed");
+  $("savedAt").className="savedat dirty";
+  $("savedAt").textContent="สรุป: ทำไม่ได้ "+cantN+" งาน ใน "+cats+" สาขา · ทำได้ทุกงาน "+full+" สาขา"+(nx?" · งานระดับ "+LV[h.tgt+1]+" ที่ทำได้ "+nx+" งาน":"")+" · ถูกต้องแล้วกดอีกครั้ง";
+}
+function disarmConfirm(){
+  clearTimeout(confirmT);
+  if(confirmArmed===null) return;
+  confirmArmed=null; $("confirmBtn").classList.remove("armed"); if(cur&&work[cur]) renderSaved();
+}
 function save(status){
   if(saving) return;
   var w=work[cur], h=H_BY[cur];
@@ -271,16 +322,19 @@ function save(status){
     if(!String(w.assessor||"").trim()){ toast("กรอกชื่อผู้ประเมินก่อนยืนยัน",true); $("f_assessor").focus(); return; }
     var errs=workQuality(h,w,evalHosp(h)).filter(function(f){ return f.sev==="error"; });
     if(errs.length){ toast("แก้ข้อมูลก่อนยืนยัน: "+errs[0].msg,true); return; }
+    if(confirmArmed!==cur){ armConfirm(h,w); return; }
   }
+  disarmConfirm();
   saving=true; $("draftBtn").disabled=$("confirmBtn").disabled=true;
   $("savedAt").className="savedat"; $("savedAt").textContent="กำลังบันทึกลง Google Sheet…";
-  var payload={code:cur,status:status,ticks:Object.keys(w.ticks),total:w.total,post:w.post,board:w.board,assessor:w.assessor,position:w.position};
+  var payload={code:cur,status:status,ticks:Object.keys(w.ticks),extra:Object.keys(w.extra),total:w.total,post:w.post,board:w.board,assessor:w.assessor,position:w.position};
   var code=cur;
   api("/api/save",payload).then(function(r){
     saving=false; $("draftBtn").disabled=$("confirmBtn").disabled=false;
     var ww=work[code]; ww.status=r.status; ww.updatedAt=r.savedAt; ww.dirty=false;
     DATA.records[code]={status:r.status,ticks:Object.keys(ww.ticks).filter(function(id){return ITEM_BY_ID[id]&&ITEM_BY_ID[id].lv<=H_BY[code].tgt;}),
-      total:ww.total,post:ww.post,board:ww.board,assessor:ww.assessor,position:ww.position,updatedAt:r.savedAt};
+      extra:Object.keys(ww.extra),total:ww.total,post:ww.post,board:ww.board,assessor:ww.assessor,position:ww.position,updatedAt:r.savedAt,
+      confirmedAt:(DATA.records[code]&&DATA.records[code].confirmedAt)||(r.status==="ยืนยันแล้ว"?r.savedAt:""),saveCount:((DATA.records[code]&&DATA.records[code].saveCount)||0)+1};
     renderSel(); if(code===cur){ renderSaved(); renderResult(); }
     toast((r.status==="ยืนยันแล้ว"?"ยืนยันผลแล้ว: ":"บันทึกร่างแล้ว: ")+H_BY[code].name+" · "+r.result);
   }).catch(function(e){
@@ -307,6 +361,7 @@ function renderResult(){
     row("งานเฉพาะทางอื่น",res.otherPass,"ผ่าน "+res.otherSat+" สาขา (ต้อง ≥ "+res.otherMin+")")+
     row("ทันตแพทย์",res.dentPass,res.dentPass?"ผ่าน":"ยังไม่ถึงเกณฑ์")+'</div>';
   html+=qualityBox(h,work[cur],res);
+  html+=nextBox(h,work[cur],res);
   var li=function(id){ var it=ITEM_BY_ID[id]; return '<li><span class="lvb">'+LV[it.lv]+'</span><span class="t">'+esc(it.text)+'<small>'+esc(it.catName)+'</small></span></li>'; };
   var mustFix=res.blocking.filter(function(id){ var k=ITEM_BY_ID[id].group; return k==="ปฐมภูมิ"||k==="สาขาหลัก"; });
   html+='<div class="gaps">';
@@ -382,6 +437,8 @@ function renderReports(ev,done){
     if(!e.otherPass) body+='<div class="rnote">งานเฉพาะทางอื่นผ่าน '+e.otherSat+' สาขา ต้องทำได้ครบเพิ่มอีก '+e.shortfall+' สาขา</div>';
     if(!e.dentPass) body+='<div class="rnote">ทันตแพทย์: '+esc(e.dentGap.join(" · "))+'</div>';
     if(!body) body='<div class="clean">ทำได้ทุกงานถึงระดับ '+LV[h.tgt]+'</div>';
+    var ex=savedExtra(h);
+    if(ex.length) body+='<div class="rnote nx">ทำงานระดับ '+LV[h.tgt+1]+' (สูงกว่าเป้าหมาย) ได้ '+ex.length+' งาน</div>';
     body+='<div class="by">ผู้ประเมิน: '+esc(e.rec.assessor||"-")+(e.rec.position?" ("+esc(e.rec.position)+")":"")+' · '+fmtTime(e.rec.updatedAt)+'</div>';
     return '<article class="rcard"><header><span class="lvb">'+LV[h.tgt]+'</span><h3>'+esc(h.name)+'</h3>'+(e.pass?'<span class="spill sp-ok">ผ่าน</span>':'<span class="spill sp-bad">ยังไม่ผ่าน</span>')+'</header>'+body+'</article>';
   }).join("");
@@ -423,7 +480,7 @@ function stateOf(h){ var r=DATA.records[h.code]; return !r?"none":(r.status==="�
 function nameList(hs){ var n=hs.map(function(h){return h.name;}); return n.length>14?n.slice(0,14).join(", ")+" และอีก "+(n.length-14)+" แห่ง":n.join(", "); }
 function savedQuality(h,e){ return e?sapQuality(h,e.rec,DATA.items,DATA.criteria,e,wfOf(h)):[]; }
 function workQuality(h,w,res){
-  return sapQuality(h,{ticks:Object.keys(w.ticks),total:w.total,post:w.post,board:w.board,assessor:w.assessor,position:w.position},DATA.items,DATA.criteria,res,wfOf(h));
+  return sapQuality(h,{ticks:Object.keys(w.ticks),extra:Object.keys(w.extra),total:w.total,post:w.post,board:w.board,assessor:w.assessor,position:w.position},DATA.items,DATA.criteria,res,wfOf(h));
 }
 function qli(f){ return '<li class="q-'+f.sev+'"><span class="sevp">'+QUALITY_SEV[f.sev]+'</span><span>'+esc(f.msg)+'</span></li>'; }
 function qualityBox(h,w,res){
@@ -486,6 +543,7 @@ function renderKpi(){
   $("kMatrix").innerHTML=matrixHtml(done,ev);
   $("kDent").innerHTML=dentHtml(done,ev,G);
   $("kCats").innerHTML=catHtml(done,ev);
+  $("kNext").innerHTML=nextHtml(done);
   $("kSpecCard").hidden=!DATA.specialists;
   if(DATA.specialists) $("kSpec").innerHTML=specCardHtml(HS);
 }
@@ -508,7 +566,7 @@ function matrixHtml(done,ev){
     t+='<td class="tot">'+done.filter(function(h){ return h.tgt===ti; }).length+'</td></tr>';
   });
   var hit=done.filter(function(h){ return ev[h.code].achieved===h.tgt; }).length;
-  return t+'</tbody></table></div><p class="knote">ผ่านตรงเป้าหมาย '+hit+' จาก '+done.length+' รพ. ('+pct(hit,done.length)+') · ช่องลายทาง = ผ่านเกินเป้าหมายไม่ได้ เพราะประเมินถึงระดับเป้าหมายเท่านั้น</p>';
+  return t+'</tbody></table></div><p class="knote">ผ่านตรงเป้าหมาย '+hit+' จาก '+done.length+' รพ. ('+pct(hit,done.length)+') · ช่องลายทาง = สูงกว่าเป้าหมาย ดูส่วน "ศักยภาพเกินระดับเป้าหมาย"</p>';
 }
 function sumOf(hs,f){ return hs.reduce(function(s,h){ return s+(Number(DATA.records[h.code][f])||0); },0); }
 function dentHtml(done,ev,G){
@@ -797,6 +855,48 @@ function specCardHtml(HS){
       '<div><b>'+withSpec+'<small> / '+HS.length+'</small></b><span>รพ. ที่มีทันตแพทย์เฉพาะทาง</span></div></div>'+
     legend+'<div class="cgroups">'+groups+'</div>'+
     '<p class="knote">'+(DATA.specialistsAsOf?'ข้อมูล DentPS ณ '+fmtDay(DATA.specialistsAsOf)+' · ':'')+'คนที่มีหลายหลักสูตรในสาขาเดียวกันนับแยกตามหลักสูตร · ชี้ที่แท่งเพื่อดูรายชื่อ รพ.</p>';
+}
+
+/* ---------- งานระดับถัดไป (เป้าหมาย + 1) ที่ รพ. ทำได้: ไม่บังคับ ไม่มีผลต่อการผ่านเกณฑ์ระดับเป้าหมาย ---------- */
+function nextEval(h,ticks,extra,dent){
+  if(h.tgt>=LV.length-1) return null;
+  var t={}; Object.keys(ticks||{}).forEach(function(id){ t[id]=true; });
+  var nx=DATA.items.filter(function(it){ return it.lv===h.tgt+1; });
+  nx.forEach(function(it){ if(!extra[it.id]) t[it.id]=true; });   // งานระดับถัดไปที่ไม่ได้ติ๊ก = ยังไม่ยืนยันว่าทำได้
+  var r=sapEvaluate(h.tgt+1,t,{total:dent.total,post:dent.post,board:dent.board},DATA.items,DATA.criteria);
+  return {lv:h.tgt+1,total:nx.length,can:nx.filter(function(it){ return extra[it.id]; }),pass:r.pass};
+}
+function nextBox(h,w,res){
+  if(!Object.keys(w.extra).length) return "";
+  var x=nextEval(h,w.ticks,w.extra,w); if(!x||!x.can.length) return "";
+  return '<div class="nxbox"><h4>ศักยภาพเกินระดับเป้าหมาย</h4><p>ทำงานระดับ <b>'+LV[x.lv]+'</b> ได้ <b>'+x.can.length+'</b> จาก '+x.total+' งาน'+
+    (x.pass?'<br><span class="ok">ครบเกณฑ์ระดับ '+LV[x.lv]+' ด้วย</span>':'')+'</p><ul class="gl can">'+
+    x.can.map(function(it){ return '<li><span class="lvb">'+LV[it.lv]+'</span><span class="t">'+esc(it.text)+'<small>'+esc(it.catName)+'</small></span></li>'; }).join("")+
+    '</ul><p class="hint">ไม่มีผลต่อการผ่านเกณฑ์ระดับ '+LV[h.tgt]+' ใช้แสดงศักยภาพที่เกินระดับของ รพ.</p></div>';
+}
+function savedExtra(h){ var r=DATA.records[h.code]; return ((r&&r.extra)||[]).filter(function(id){ return ITEM_BY_ID[id]&&ITEM_BY_ID[id].lv===h.tgt+1; }); }
+function nextHtml(done){
+  var list=[], passN=0;
+  done.forEach(function(h){
+    var ex=savedExtra(h); if(!ex.length) return;
+    var r=DATA.records[h.code], exo={}, t={};
+    ex.forEach(function(id){ exo[id]=true; }); r.ticks.forEach(function(id){ t[id]=true; });
+    var x=nextEval(h,t,exo,r); if(x&&x.pass) passN++;
+    list.push({h:h,ex:ex});
+  });
+  if(!list.length) return emptyMini("ยังไม่มี รพ. ที่ระบุงานระดับสูงกว่าเป้าหมาย (ตัวเลือกไม่บังคับในหน้าประเมิน)");
+  var rows=CATS.map(function(c){
+    var hs=list.filter(function(o){ return o.ex.some(function(id){ return ITEM_BY_ID[id].cat===c.cat; }); });
+    return {c:c,hs:hs};
+  }).filter(function(r){ return r.hs.length; }).sort(function(a,b){ return b.hs.length-a.hs.length||a.c.cat-b.c.cat; });
+  var max=Math.max.apply(null,rows.map(function(r){ return r.hs.length; }).concat([1]));
+  return '<p class="kstat">รพ. ที่ระบุว่าทำงานระดับสูงกว่าเป้าหมายได้ <b>'+list.length+'</b> จาก '+done.length+' รพ.'+(passN?' · ครบเกณฑ์ระดับถัดไป <b>'+passN+'</b> รพ.':'')+'</p>'+
+    '<div class="cbars">'+rows.map(function(r){
+      var tip='<b>'+esc(r.c.n)+' · '+r.hs.length+' รพ.</b><br><small>'+esc(r.hs.map(function(o){
+        var n=o.ex.filter(function(id){ return ITEM_BY_ID[id].cat===r.c.cat; }).length;
+        return o.h.name+" ("+LV[o.h.tgt]+"→"+LV[o.h.tgt+1]+" "+n+" งาน)"; }).join(", "))+'</small>';
+      return '<div class="cbar"'+tipAttr(tip)+'><span class="cn">'+specIcon(r.c.cat,"spec-ic xs")+'<span>'+r.c.cat+'. '+esc(r.c.n)+'</span></span><div class="track"><div class="fill nx" style="width:'+Math.round(r.hs.length/max*100)+'%"></div></div><span class="cv"><b>'+r.hs.length+'</b> รพ.</span></div>';
+    }).join("")+'</div><p class="knote">นับเฉพาะ รพ. ที่ยืนยันผลแล้ว · ชี้ที่แถบเพื่อดูชื่อ รพ. และจำนวนงาน</p>';
 }
 
 /* ---------- การส่งข้อมูล ---------- */

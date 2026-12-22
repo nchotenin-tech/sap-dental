@@ -153,3 +153,24 @@ test('นำเข้า DentPS CSV จากเมนู: แทนที่ช
   assert.deepEqual(Object.keys(as.post({ action: 'init', key: 'test-key', auth: region }).data.specialists), ['10702']);
   assert.throws(() => as.ctx.importDentps('a,b\n1,2', 0), /hcode/);
 });
+
+test('งานระดับถัดไปที่ทำได้: รับเฉพาะเป้าหมาย + 1 และส่งกลับใน init', () => {
+  const as = createAppsScript();
+  const lv = id => master.items.find(it => it.id === id).lv;
+  const tgt = master.hospitals.find(h => h.code === '10970').tgt;            // S
+  const next = master.items.filter(it => it.lv === 'S+').map(it => it.id);
+  const deeper = master.items.find(it => it.lv === 'A').id;
+  const same = master.items.find(it => it.lv === 'S').id;
+  assert.equal(tgt, 'S');
+  const r = as.post({ action: 'save', key: 'test-key', auth: hosp('10970'),
+    payload: { code: '10970', ticks: [], extra: [next[0], next[1], deeper, same, 'xx', next[0]], total: 3, post: 1, board: 0, status: 'ยืนยันแล้ว', ...who } });
+  assert.equal(r.ok, true);
+  const rec = as.post({ action: 'init', key: 'test-key', auth: region }).data.records['10970'];
+  assert.deepEqual(rec.extra, [next[0], next[1]]);
+  const row = as.sheets['ผลประเมิน'].d.find(x => x[0] === '10970');
+  assert.match(row[26], /\[.+ S\+\]/);
+  assert.equal(as.sheets['ผลประเมิน'].d[0][25], 'งานระดับถัดไปที่ทำได้ (รหัส)');
+  assert.equal(lv(next[0]), 'S+');
+  as.post({ action: 'save', key: 'test-key', auth: hosp('10970'), payload: { code: '10970', ticks: [], total: 3, post: 1, board: 0, status: 'ยืนยันแล้ว', ...who } });
+  assert.deepEqual(as.post({ action: 'init', key: 'test-key', auth: region }).data.records['10970'].extra, []);
+});

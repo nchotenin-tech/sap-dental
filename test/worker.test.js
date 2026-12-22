@@ -125,6 +125,9 @@ test('ตรวจข้อมูลก่อนส่งต่อ', async () =>
   assert.equal(validatePayload(good), '');
   assert.notEqual(validatePayload({ ...good, total: -1 }), '');
   assert.notEqual(validatePayload({ ...good, code: '../x' }), '');
+  assert.equal(validatePayload({ ...good, extra: ['c2-1-0'] }), '');
+  assert.notEqual(validatePayload({ ...good, extra: 'c2-1-0' }), '');
+  assert.notEqual(validatePayload({ ...good, extra: [1] }), '');
 });
 
 test('Apps Script ตอบไม่ใช่ JSON หรือติดต่อไม่ได้', async () => {

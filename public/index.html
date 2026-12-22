@@ -82,6 +82,10 @@
       </div>
     </div>
     <div class="kcard">
+      <div class="khead"><h2>ศักยภาพเกินระดับเป้าหมาย</h2><p>งานระดับสูงกว่าเป้าหมาย 1 ระดับที่ รพ. ระบุว่าทำได้ (ตัวเลือกไม่บังคับ) แยกสาขา</p></div>
+      <div id="kNext"></div>
+    </div>
+    <div class="kcard">
       <div class="khead"><h2>ศักยภาพรายสาขา</h2><p>ร้อยละของ รพ. ที่ทำได้ครบทุกงานของสาขาถึงระดับเป้าหมาย แยกสาขาหลักกับสาขารอง</p></div>
       <div id="kCats"></div>
     </div>
@@ -136,10 +140,16 @@
       <span class="tgt-chip">ระดับเป้าหมาย <b id="tgtLbl">–</b></span>
     </div>
     <div class="howto">
-      <span class="box"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></span>
-      <div>ติ๊ก <b>เฉพาะงานที่ รพ. ยังทำไม่ได้</b> · งานที่ไม่ติ๊กถือว่าทำได้แล้ว
+      <span class="box"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+      <div>☑ = ทำได้ · ทุกงานติ๊กไว้ให้แล้ว <b>เอาติ๊กออกเฉพาะงานที่ รพ. ยังทำไม่ได้</b>
         <small id="howtoScope"></small></div>
       <div class="foldbtns"><button type="button" class="btn-mini" id="collapseAll">ย่อทุกสาขา</button><button type="button" class="btn-mini" id="expandAll">ขยายทุกสาขา</button></div>
+    </div>
+    <div class="flipnote" id="flipNote" hidden><span>ปรับวิธีติ๊กใหม่: <b>☑ = ทำได้</b> งานที่เคยระบุว่าทำไม่ได้แสดงเป็นช่องว่างสีแดง ข้อมูลที่บันทึกไว้ยังอยู่ครบ ไม่ต้องกรอกใหม่</span><button type="button" class="btn-mini" id="flipOk">รับทราบ</button></div>
+    <div class="freshnote" id="freshNote" hidden>ยังไม่ได้บันทึก · ค่าเริ่มต้นคือ <b>ทำได้ทุกงาน</b> ไล่ดูทีละสาขาแล้วเอาติ๊กออกเฉพาะงานที่ยังทำไม่ได้</div>
+    <div class="nextopt" id="nextBar" hidden>
+      <label><input type="checkbox" id="showNext"> ประเมินงานระดับ <b id="nextLbl"></b> (สูงกว่าเป้าหมาย 1 ระดับ) เพิ่มด้วย <span class="opt">ไม่บังคับ</span></label>
+      <small>งานส่วนนี้<b>ว่างไว้</b> ติ๊กเพิ่มเฉพาะงานที่ รพ. ทำได้ เพื่อแสดงศักยภาพที่เกินระดับเป้าหมาย ไม่มีผลต่อการผ่านเกณฑ์ระดับเป้าหมาย</small>
     </div>
     <div class="asmt">
       <div>

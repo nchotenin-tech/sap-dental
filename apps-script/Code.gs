@@ -264,6 +264,7 @@ function getInitData(auth) {
       updatedAt: iso_(r[21]),
       confirmedAt: iso_(r[22]),
       saveCount: num_(r[23]) || 0,
+      extra: str_(r[25]) ? str_(r[25]).split(/\s*,\s*/).filter(String) : [],
       ticks: []
     };
   });
@@ -322,7 +323,8 @@ function loadSpecialists_(allowed) {
 
 /**
  * บันทึกผลประเมินของ 1 รพ.
- * p    = {code, status:'ร่าง'|'ยืนยันแล้ว', ticks:[item_id], total, post, board, assessor, position}
+ * p    = {code, status:'ร่าง'|'ยืนยันแล้ว', ticks:[item_id], extra:[item_id], total, post, board, assessor, position}
+ *        ticks = งานถึงระดับเป้าหมายที่ทำไม่ได้ · extra = งานระดับถัดไป (เป้าหมาย + 1) ที่ รพ. ทำได้ (ไม่บังคับ)
  * auth = ผู้ใช้ที่ login (ต้องเป็นประเภท รพ. และรหัสตรงกับ p.code)
  */
 function saveAssessment(p, auth) {
@@ -353,6 +355,13 @@ function saveAssessment(p, auth) {
     (p.ticks || []).forEach(function (id) {
       var it = byId[str_(id)];
       if (it && it.lv <= h.tgt) ticks[it.id] = true;
+    });
+
+    // งานระดับถัดไปที่ทำได้ (ไม่บังคับ): รับเฉพาะงานที่อยู่สูงกว่าเป้าหมาย 1 ระดับพอดี
+    var extra = [];
+    (p.extra || []).forEach(function (id) {
+      var it = byId[str_(id)];
+      if (it && it.lv === h.tgt + 1 && extra.indexOf(it) < 0) extra.push(it);
     });
 
     var res = sapEvaluate(h.tgt, ticks, dent, m.items, m.criteria);
@@ -390,8 +399,11 @@ function saveAssessment(p, auth) {
       dent.board === null ? '' : dent.board,
       mustList.join('\n'),
       str_(p.assessor), str_(p.position), h.province,
-      now, firstConfirmed, count, str_(auth.username)
+      now, firstConfirmed, count, str_(auth.username),
+      extra.map(function (it) { return it.id; }).join(', '),
+      extra.map(function (it) { return '[' + it.catName + ' ' + m.criteria[it.lv].level + '] ' + it.text; }).join('\n')
     ];
+    if (!str_(shA.getRange(1, 26).getValue())) shA.getRange(1, 26, 1, 2).setValues([['งานระดับถัดไปที่ทำได้ (รหัส)', 'งานระดับถัดไปที่ทำได้']]);
     var aAt = idx >= 0 ? idx + 2 : Math.max(shA.getLastRow(), 1) + 1;
     shA.getRange(aAt, 1).setNumberFormat('@');           // hcode เป็นข้อความเสมอ
     shA.getRange(aAt, 25).setNumberFormat('@');

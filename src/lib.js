@@ -43,6 +43,8 @@ export function validatePayload(p) {
   if (!STATUSES.includes(p.status)) return 'สถานะต้องเป็น ร่าง หรือ ยืนยันแล้ว';
   if (!Array.isArray(p.ticks) || p.ticks.length > 300) return 'รายการงานไม่ถูกต้อง';
   if (p.ticks.some(t => typeof t !== 'string' || t.length > 40)) return 'รหัสงานไม่ถูกต้อง';
+  if (p.extra !== undefined && (!Array.isArray(p.extra) || p.extra.length > 300 || p.extra.some(t => typeof t !== 'string' || t.length > 40)))
+    return 'รายการงานระดับถัดไปไม่ถูกต้อง';
   for (const f of ['total', 'post', 'board']) {
     const v = p[f];
     if (v !== null && v !== undefined && !(Number.isInteger(v) && v >= 0 && v <= 999)) return 'จำนวนทันตแพทย์ต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป';

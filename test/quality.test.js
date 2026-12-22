@@ -84,3 +84,11 @@ test('เทียบตัวเลขทันตแพทย์กับ Dent
   assert.deepEqual(q(1, { ...ok, post: 3, board: 0 }, w), ['dentpsDiff']);
   assert.deepEqual(q(1, { ...ok, post: 0, board: 0 }), []);       // ไม่มีข้อมูล DentPS ไม่ตรวจ
 });
+
+test('ทำงานระดับถัดไปได้ แต่งานระดับต่ำกว่าในสาขาเดียวกันทำไม่ได้', () => {
+  const cat = items.filter(it => it.cat === 2);
+  const s0 = cat.find(it => it.lv === 0), s1 = cat.find(it => it.lv === 1);
+  assert.ok(s0 && s1);
+  assert.deepEqual(q(0, { ...ok, ticks: [s0.id], extra: [s1.id] }), ['levelOrder']);
+  assert.deepEqual(q(0, { ...ok, ticks: [], extra: [s1.id] }), []);
+});

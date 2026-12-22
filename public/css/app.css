@@ -471,3 +471,37 @@ tr.mine td{background:var(--primary-weak)}
 .hseg{display:grid;place-items:center;font-size:.7rem;font-weight:700;color:#fff;border-radius:3px;min-width:3px;cursor:default}
 .hseg.leave,.hseg-leave{background:repeating-linear-gradient(135deg,var(--seg-draft) 0 3px,transparent 3px 6px);border:1px solid var(--seg-draft)}
 .cgroup.none{border-left-color:var(--border-strong)}
+/* งานระดับถัดไป (ไม่บังคับ) */
+.nextopt{background:var(--surface);border:1px dashed var(--border-strong);border-radius:var(--r);padding:11px 15px;margin:-4px 0 14px;font-size:.9rem}
+.nextopt label{display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer;flex-wrap:wrap}
+.nextopt input{width:18px;height:18px;accent-color:var(--ok)}
+.nextopt .opt{font-size:.72rem;font-weight:700;color:var(--muted);background:var(--neutral-bg);padding:1px 8px;border-radius:999px}
+.nextopt small{display:block;color:var(--muted);font-size:.8rem;margin:4px 0 0 26px}
+.nextopt small b{color:var(--ok)}
+.lvgroup.next{margin-top:10px;padding:8px 10px 10px;border:1px dashed color-mix(in srgb,var(--ok) 45%,transparent);border-radius:var(--r-sm);background:color-mix(in srgb,var(--ok-bg) 45%,transparent)}
+.lvb.nx{background:var(--ok-bg);color:var(--ok)}
+.lvhead .canword{color:var(--ok)}
+.item.nx input:checked{background:var(--ok);border-color:var(--ok)}
+.item.nx input:checked::after{width:11px;height:11px;clip-path:polygon(14% 44%,0 59%,40% 100%,100% 22%,86% 8%,40% 70%)}
+.item.nx .can{display:none;flex:none;font-size:.68rem;font-weight:700;color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,transparent);padding:1px 7px;border-radius:999px}
+.item.nx.is-can{background:var(--ok-bg);border-color:color-mix(in srgb,var(--ok) 45%,transparent)}
+.item.nx.is-can .txt{color:var(--ok);font-weight:600}
+.item.nx.is-can .can{display:inline-block}
+.nxbox{margin-top:12px;border:1px solid color-mix(in srgb,var(--ok) 35%,transparent);border-radius:var(--r-sm);padding:11px 12px;background:color-mix(in srgb,var(--ok-bg) 55%,transparent)}
+.nxbox h4{font-size:.86rem;color:var(--ok);margin-bottom:4px}
+.nxbox p{margin:0 0 8px;font-size:.84rem}
+.nxbox .ok{color:var(--ok);font-weight:700}
+.nxbox .hint{font-size:.76rem;color:var(--muted);margin:8px 0 0}
+.gl.can li{background:var(--ok-bg)}
+.cbar .fill.nx{background:var(--seg-ok)}
+.rcard .rnote.nx{background:var(--ok-bg);color:var(--ok)}
+/* ☑ = ทำได้ (ค่าเริ่มต้นติ๊กไว้ให้) · ไม่ติ๊ก = ทำไม่ได้ (สีแดง) */
+.howto .box{border-color:var(--ok);color:var(--ok)}
+.item:not(.nx) input:checked{background:color-mix(in srgb,var(--ok) 82%,var(--surface));border-color:transparent}
+.item:not(.nx) input:checked::after{width:11px;height:11px;clip-path:polygon(14% 44%,0 59%,40% 100%,100% 22%,86% 8%,40% 70%)}
+.item.is-cant input{border-color:var(--bad);background:var(--surface)}
+.flipnote,.freshnote{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-radius:var(--r-sm);padding:9px 13px;margin:-4px 0 14px;font-size:.86rem}
+.flipnote{background:var(--opt-bg);color:var(--opt)}
+.flipnote span{flex:1;min-width:0}
+.freshnote{background:var(--warn-bg);color:var(--warn)}
+.btn.armed{background:var(--warn);color:#fff}

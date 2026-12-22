@@ -11,7 +11,7 @@ var QUALITY_RULES = {
   dentistOutlier: { sev: 'warn',  label: 'จำนวนทันตแพทย์สูงผิดปกติ' },
   levelOrder:     { sev: 'warn',  label: 'งานระดับสูงทำได้ แต่งานระดับต่ำกว่าทำไม่ได้' },
   primaryGap:     { sev: 'warn',  label: 'ทันตกรรมปฐมภูมิระดับ S ทำไม่ได้' },
-  tickedMost:     { sev: 'warn',  label: 'ติ๊กว่าทำไม่ได้เกือบทุกงาน' },
+  tickedMost:     { sev: 'warn',  label: 'ระบุว่าทำไม่ได้เกือบทุกงาน' },
   noTicks:        { sev: 'info',  label: 'ไม่ติ๊กงานใดเลย (เป้าหมาย A ขึ้นไป)' },
   farBelow:       { sev: 'info',  label: 'ผ่านจริงต่ำกว่าเป้าหมาย 3 ระดับขึ้นไป' },
   dentpsDiff:     { sev: 'info',  label: 'ตัวเลขทันตแพทย์ไม่ตรงกับ DentPS' },
@@ -23,7 +23,7 @@ var DENTPS_POST_TOL = 2;    // หลังปริญญาต่างจา�
 
 /**
  * h        : {code, name, tgt}
- * rec      : {ticks:[id], total, post, board, assessor, position}
+ * rec      : {ticks:[id], extra:[id], total, post, board, assessor, position}  (extra = งานระดับถัดไปที่ทำได้)
  * items    : รายการงานทั้งหมด [{id, cat, catName, group, lv, text}]
  * criteria : เกณฑ์ เรียงตาม rank
  * res      : ผลจาก sapEvaluate (ใช้ achieved)
@@ -54,11 +54,16 @@ function sapQuality(h, rec, items, criteria, res, wf) {
   var cats = {}, order = [];
   shown.forEach(function (it) { if (!cats[it.cat]) { cats[it.cat] = []; order.push(it.cat); } cats[it.cat].push(it); });
   order.sort(function (a, b) { return a - b; });
+  var extraCat = {};
+  (rec.extra || []).forEach(function (id) {
+    items.forEach(function (it) { if (it.id === id && it.lv === h.tgt + 1) extraCat[it.cat] = it.lv; });
+  });
   order.forEach(function (c) {
     var list = cats[c], low = null, high = null;
     list.forEach(function (it) { if (ticks[it.id] && (low === null || it.lv < low)) low = it.lv; });
     if (low === null) return;
     list.forEach(function (it) { if (!ticks[it.id] && it.lv > low && (high === null || it.lv > high)) high = it.lv; });
+    if (extraCat[c] !== undefined) high = extraCat[c];     // ทำงานระดับถัดไปได้ ทั้งที่ระดับต่ำกว่าทำไม่ได้
     if (high !== null)
       add('levelOrder', list[0].catName + ': ทำงานระดับ ' + LV[low] + ' ไม่ได้ แต่ทำงานระดับ ' + LV[high] + ' ได้ (ระดับสูงต้องทำงานระดับต่ำได้ด้วย)');
   });
@@ -66,7 +71,7 @@ function sapQuality(h, rec, items, criteria, res, wf) {
   if (prim.length)
     add('primaryGap', 'ระบุว่าทำงานทันตกรรมปฐมภูมิระดับ S ไม่ได้ ' + prim.length + ' งาน ซึ่งเป็นบริการพื้นฐานของทุก รพ.');
   if (shown.length >= 10 && tickedN / shown.length >= TICKED_MOST)
-    add('tickedMost', 'ติ๊กว่าทำไม่ได้ ' + tickedN + ' จาก ' + shown.length + ' งาน ตรวจว่าติ๊กเฉพาะงานที่ "ทำไม่ได้" ไม่ใช่งานที่ทำได้');
+    add('tickedMost', 'ระบุว่าทำไม่ได้ ' + tickedN + ' จาก ' + shown.length + ' งาน ตรวจว่าเอาติ๊กออกเฉพาะงานที่ทำไม่ได้จริง');
   if (tickedN === 0 && h.tgt >= 2)
     add('noTicks', 'ไม่ได้ติ๊กงานใดเลย คือทำได้ทุกงานถึงระดับ ' + LV[h.tgt] + ' ควรยืนยันว่าประเมินครบทุกสาขาแล้ว');
 
