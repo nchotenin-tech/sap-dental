@@ -505,3 +505,6 @@ tr.mine td{background:var(--primary-weak)}
 .flipnote span{flex:1;min-width:0}
 .freshnote{background:var(--warn-bg);color:var(--warn)}
 .btn.armed{background:var(--warn);color:#fff}
+.nextopt .nt{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.nextopt .nt b{color:var(--ok)}
+.nextopt small{margin-left:0}

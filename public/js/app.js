@@ -4,7 +4,7 @@ var DATA=null, LV=[], CATS=[], ITEM_BY_ID={}, H_BY={};
 var USER=null, CAN_EDIT=false, MY="", logoutArmed=false;
 var work={};       // code -> working copy {ticks:{}, total, post, board, assessor, position, status, updatedAt, dirty}
 var cur=null, saving=false;
-var openState={}, showNext={};   // showNext[code] = แสดงงานระดับถัดไป (ไม่บังคับ)
+var openState={};
 var $=function(id){return document.getElementById(id);};
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
 function fmtTime(iso){ if(!iso) return ""; try{ return new Date(iso).toLocaleString("th-TH",{dateStyle:"medium",timeStyle:"short"}); }catch(e){ return iso; } }
@@ -191,10 +191,9 @@ function renderAssess(){
   var h=H_BY[cur], ti=h.tgt, w=work[cur], res=evalHosp(h);
   $("tgtLbl").textContent=LV[ti];
   var hasNext=ti<LV.length-1, nExtra=Object.keys(w.extra).length;
-  if(showNext[cur]===undefined) showNext[cur]=nExtra>0;
-  var nextOn=hasNext && (showNext[cur] || nExtra>0);
-  $("nextBar").hidden=!hasNext || (!CAN_EDIT && !nExtra);
-  if(hasNext){ $("nextLbl").textContent=LV[ti+1]; $("showNext").checked=nextOn; $("showNext").disabled=!CAN_EDIT; }
+  var nextOn=hasNext && (CAN_EDIT || nExtra>0);          // แสดงงานระดับถัดไปเป็นค่าเริ่มต้น (ผู้ดูแลเห็นเมื่อ รพ. ติ๊กไว้)
+  $("nextBar").hidden=!nextOn;
+  if(hasNext){ $("nextLbl").textContent=LV[ti+1]; $("nextLbl2").textContent=LV[ti+1]; }
   var rec0=DATA.records[cur];
   $("freshNote").hidden=!CAN_EDIT || !!rec0 || w.dirty;
   $("flipNote").hidden=!CAN_EDIT || !rec0 || !(rec0.saveCount>0) || lsGet("sapd_tickflip_ok")==="1";
@@ -229,7 +228,7 @@ function renderAssess(){
     if(nextOn){
       var nx=c.items.filter(function(it){ return it.lv===ti+1; });
       if(nx.length){
-        html+='<div class="lvgroup next"><div class="lvhead"><span class="lvb nx">'+LV[ti+1]+'</span><span>งานระดับ '+LV[ti+1]+' (สูงกว่าเป้าหมาย) ติ๊กเฉพาะงาน <span class="canword">ที่ทำได้</span></span></div><div class="items">';
+        html+='<div class="lvgroup next"><div class="lvhead"><span class="lvb nx">'+LV[ti+1]+'</span><span>งานระดับ '+LV[ti+1]+' (สูงกว่าเป้าหมาย · ไม่บังคับ) ติ๊กถ้ามีงานที่<span class="canword">สามารถทำได้</span>ในระดับนี้</span></div><div class="items">';
         nx.forEach(function(it){
           var on=!!w.extra[it.id];
           html+='<label class="item nx'+(on?" is-can":"")+'" for="nx-'+esc(it.id)+'"><input type="checkbox" id="nx-'+esc(it.id)+'" data-extra="'+esc(it.id)+'"'+(on?" checked":"")+(CAN_EDIT?"":" disabled")+'>'+
@@ -289,12 +288,6 @@ function setAllOpen(open){
 }
 $("collapseAll").addEventListener("click",function(){ setAllOpen(false); });
 $("flipOk").addEventListener("click",function(){ lsSet("sapd_tickflip_ok","1"); $("flipNote").hidden=true; });
-$("showNext").addEventListener("change",function(e){
-  var w=work[cur], n=Object.keys(w.extra).length;
-  showNext[cur]=e.target.checked;
-  if(!e.target.checked && n){ w.extra={}; markDirty(); toast("ล้างงานระดับ "+LV[H_BY[cur].tgt+1]+" ที่เลือกไว้ "+n+" งานแล้ว (ยังไม่บันทึก)"); }
-  renderAssess();
-});
 $("expandAll").addEventListener("click",function(){ setAllOpen(true); });
 $("catList").addEventListener("toggle",function(e){ var d=e.target; if(d.matches&&d.matches("details.cat")) openState[cur+"|"+d.getAttribute("data-ci")]=d.open; },true);
 
