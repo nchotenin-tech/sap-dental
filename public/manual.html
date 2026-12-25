@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>คู่มือการใช้งาน · แบบประเมินตนเอง SAP ทันตกรรม เขตสุขภาพที่ 9</title>
+<meta name="description" content="คู่มือการใช้งานแบบประเมินตนเองศักยภาพบริการทันตกรรม (SAP) สำหรับโรงพยาบาลและผู้ดูแลระบบ เขตสุขภาพที่ 9">
+<meta name="theme-color" content="#0e7490">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230e7490'/%3E%3Cpath d='M12 5.5c-1.8-1.6-4.5-1.8-6-.2-2 2.1-1 6 .8 9.4C8 16.8 9 19.5 10.2 20c1 .4 1.3-1.2 1.8-1.2s.8 1.6 1.8 1.2c1.2-.5 2.2-3.2 3.4-5.3 1.8-3.4 2.8-7.3.8-9.4-1.5-1.6-4.2-1.4-6 .2Z' fill='none' stroke='white' stroke-width='1.8'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&family=IBM+Plex+Sans+Thai:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="/css/app.css">
+<script>try{var t=localStorage.getItem("sap-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
+<style>
+.mwrap{max-width:1180px;margin:0 auto;padding:0 16px;display:grid;grid-template-columns:240px minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:900px){.mwrap{grid-template-columns:minmax(0,1fr)}}
+.toc{position:sticky;top:78px;margin-top:22px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:12px 10px;font-size:.88rem;max-height:calc(100vh - 100px);overflow:auto}
+@media(max-width:900px){.toc{position:static;max-height:none}}
+.toc b{display:block;font-family:var(--display);padding:2px 8px 8px}
+.toc a{display:block;color:var(--fg);text-decoration:none;padding:5px 8px;border-radius:7px}
+.toc a:hover{background:var(--surface-2)}
+.toc a.sub{padding-left:20px;color:var(--muted);font-size:.82rem}
+.toc .grp{font-size:.72rem;font-weight:700;color:var(--muted);padding:10px 8px 2px}
+article.manual{padding:22px 0 60px;min-width:0}
+.manual h1{font-size:1.7rem;margin-bottom:6px}
+.manual .lead{color:var(--muted);margin:0 0 18px}
+.manual section{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:18px 20px;margin-bottom:16px;scroll-margin-top:76px}
+.manual h2{font-size:1.2rem;margin-bottom:10px;display:flex;align-items:center;gap:10px}
+.manual h2 .num{flex:none;width:30px;height:30px;border-radius:9px;background:var(--primary-weak);color:var(--primary-deep);display:grid;place-items:center;font-size:.95rem}
+.manual h3{font-size:1rem;margin:16px 0 6px;scroll-margin-top:76px}
+.manual p,.manual li{line-height:1.7}
+.manual p{margin:0 0 10px}
+.manual ol,.manual ul{margin:0 0 10px;padding-left:22px}
+.manual li{margin:2px 0}
+.manual table{border:1px solid var(--border);border-radius:var(--r-sm);overflow:hidden;margin:6px 0 12px;font-size:.88rem}
+.manual td,.manual th{border-bottom:1px solid var(--border)}
+.manual code,.kbd{font-family:ui-monospace,Consolas,monospace;font-size:.86em;background:var(--surface-2);border:1px solid var(--border);border-radius:5px;padding:1px 6px}
+.note{border-radius:var(--r-sm);padding:10px 13px;margin:8px 0 12px;font-size:.9rem;line-height:1.6}
+.note.info{background:var(--opt-bg);color:var(--opt)}
+.note.warn{background:var(--warn-bg);color:var(--warn)}
+.note.ok{background:var(--ok-bg);color:var(--ok)}
+.note b{color:inherit}
+.demo{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px;margin:8px 0 12px;max-width:720px}
+.demo .item{cursor:default}
+.demo .item input{pointer-events:none}
+.demo-cap{font-size:.78rem;color:var(--muted);margin:-6px 0 12px}
+.steps{counter-reset:s;list-style:none;padding-left:0}
+.steps>li{counter-increment:s;position:relative;padding-left:36px;margin:8px 0}
+.steps>li::before{content:counter(s);position:absolute;left:0;top:2px;width:24px;height:24px;border-radius:50%;background:var(--primary);color:#fff;font-weight:700;font-size:.8rem;display:grid;place-items:center}
+.pill{font-size:.74rem;font-weight:700;padding:2px 9px;border-radius:999px;white-space:nowrap;display:inline-block}
+.faq details{border:1px solid var(--border);border-radius:var(--r-sm);padding:10px 13px;margin:8px 0;background:var(--surface-2)}
+.faq summary{cursor:pointer;font-weight:700}
+.faq details p{margin:8px 0 0}
+.topacts{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px}
+.topacts a,.topacts button{text-decoration:none}
+.topbar .brand a{color:inherit;text-decoration:none}
+@media print{
+  .topbar,.toc,.topacts{display:none!important}
+  .mwrap{display:block;max-width:none;padding:0}
+  body{background:#fff;font-size:12pt}
+  .manual section{break-inside:avoid-page;border:0;padding:6px 0;margin:0 0 10px}
+  .faq details{border:0;background:none;padding:2px 0}
+  .faq details>p{display:block}
+  a{color:inherit}
+}
+</style>
+</head>
+<body>
+<div class="topbar"><div class="wrap">
+  <div class="brand"><a href="/" style="display:flex;align-items:center;gap:11px">
+    <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5.5c-1.8-1.6-4.5-1.8-6-.2-2 2.1-1 6 .8 9.4C8 16.8 9 19.5 10.2 20c1 .4 1.3-1.2 1.8-1.2s.8 1.6 1.8 1.2c1.2-.5 2.2-3.2 3.4-5.3 1.8-3.4 2.8-7.3.8-9.4-1.5-1.6-4.2-1.4-6 .2Z"/></svg></div>
+    <div><b>SAP ทันตกรรม</b><span>คู่มือการใช้งาน · เขตสุขภาพที่ 9</span></div></a>
+  </div>
+  <a class="btn-mini" href="/" style="margin-left:auto;text-decoration:none">กลับไปที่ระบบ</a>
+</div></div>
+
+<div class="mwrap">
+<nav class="toc" aria-label="สารบัญ">
+  <b>สารบัญ</b>
+  <div class="grp">สำหรับโรงพยาบาล</div>
+  <a href="#about">1. ระบบนี้คืออะไร</a>
+  <a href="#login">2. เข้าสู่ระบบ</a>
+  <a href="#password">3. เปลี่ยนรหัสผ่าน</a>
+  <a href="#assess">4. ประเมินตนเอง</a>
+  <a class="sub" href="#tick">วิธีติ๊ก</a>
+  <a class="sub" href="#next">งานระดับสูงกว่าเป้าหมาย</a>
+  <a class="sub" href="#dentist">จำนวนทันตแพทย์</a>
+  <a class="sub" href="#check">ตรวจข้อมูลก่อนยืนยัน</a>
+  <a class="sub" href="#save">บันทึกร่างและยืนยัน</a>
+  <a href="#result">5. อ่านผลประเมิน</a>
+  <a href="#criteria">6. หลักเกณฑ์ SAP</a>
+  <a href="#overview">7. ภาพรวมเขต</a>
+  <div class="grp">สำหรับผู้ดูแลระบบ</div>
+  <a href="#admin">8. หน้าของผู้ดูแล</a>
+  <a href="#users">9. จัดการผู้ใช้และรหัสผ่าน</a>
+  <a href="#dentps">10. นำเข้าข้อมูล DentPS</a>
+  <div class="grp">อื่น ๆ</div>
+  <a href="#faq">11. คำถามที่พบบ่อย</a>
+</nav>
+
+<article class="manual">
+  <h1>คู่มือการใช้งาน</h1>
+  <p class="lead">แบบประเมินตนเองศักยภาพบริการทันตกรรม (SAP) ของโรงพยาบาลในเขตสุขภาพที่ 9 ตามมติ OHSP 23 พ.ค. 68</p>
+  <div class="topacts"><a class="btn btn-primary" href="/">เข้าสู่ระบบ</a><button class="btn btn-ghost" type="button" onclick="window.print()">พิมพ์ / บันทึกเป็น PDF</button></div>
+
+  <section id="about">
+    <h2><span class="num">1</span>ระบบนี้คืออะไร</h2>
+    <p>โรงพยาบาลประเมินว่าให้บริการทันตกรรมงานใดได้บ้าง ตั้งแต่ระดับ S จนถึง<b>ระดับเป้าหมาย</b>ของโรงพยาบาล พร้อมกรอกจำนวนทันตแพทย์ ระบบจะสรุปให้ทันทีว่าผ่านเกณฑ์ระดับเป้าหมายหรือไม่ และต้องพัฒนางานใด</p>
+    <ul>
+      <li>ระดับศักยภาพเรียงจากต่ำไปสูง: <b>S → S+ → A → A+ → P → P+</b> ระดับที่สูงกว่าต้องทำงานของระดับที่ต่ำกว่าได้ด้วย</li>
+      <li>ข้อมูลบันทึกใน Google Sheet ของเขต ผู้ดูแลจังหวัดและเขตใช้ดูภาพรวมและวางแผนพัฒนา</li>
+      <li>ใช้ได้ทั้งคอมพิวเตอร์และมือถือ ผ่านเว็บเบราว์เซอร์ ไม่ต้องติดตั้งโปรแกรม</li>
+    </ul>
+  </section>
+
+  <section id="login">
+    <h2><span class="num">2</span>เข้าสู่ระบบ</h2>
+    <ol class="steps">
+      <li>เปิดหน้าเว็บระบบ แล้วเลือก<b>จังหวัด</b></li>
+      <li>เลือก<b>โรงพยาบาล</b> ชื่อผู้ใช้คือรหัสหน่วยบริการ ระบบใส่ให้เอง</li>
+      <li>ใส่<b>รหัสผ่าน</b> รหัสเริ่มต้นคือ <code>hos</code> ตามด้วยรหัสหน่วยบริการ เช่น <code>hos10702</code></li>
+      <li>กด <b>เข้าสู่ระบบ</b> ระบบจำจังหวัดและโรงพยาบาลที่เลือกไว้ให้ครั้งต่อไป</li>
+    </ol>
+    <p><b>ผู้ดูแลจังหวัด/เขต:</b> ในช่องจังหวัดเลือก <b>"ผู้ดูแลระบบ (พิมพ์ชื่อผู้ใช้)"</b> แล้วพิมพ์ชื่อผู้ใช้ เช่น <code>admin-r9</code></p>
+    <div class="note warn">ถ้ายังใช้รหัสผ่านเริ่มต้น จะมีแถบสีเหลืองเตือน เพราะคนที่รู้รหัสหน่วยบริการเดารหัสได้ ควรเปลี่ยนรหัสผ่านตั้งแต่เข้าใช้ครั้งแรก</div>
+    <ul>
+      <li>เข้าสู่ระบบครั้งหนึ่งใช้ได้ <b>12 ชั่วโมง</b> จากนั้นต้องเข้าสู่ระบบใหม่</li>
+      <li>ใส่รหัสผ่านผิด <b>5 ครั้ง</b> บัญชีจะถูกล็อก <b>15 นาที</b> แล้วจึงลองใหม่ได้</li>
+      <li>ใช้คอมพิวเตอร์ส่วนกลาง ให้กด <b>ออกจากระบบ</b> ทุกครั้งเมื่อใช้เสร็จ</li>
+    </ul>
+  </section>
+
+  <section id="password">
+    <h2><span class="num">3</span>เปลี่ยนรหัสผ่าน</h2>
+    <ol class="steps">
+      <li>กด <b>เปลี่ยนรหัสผ่าน</b> ที่มุมขวาบน (หรือ <b>เปลี่ยนรหัสผ่านตอนนี้</b> ในแถบเตือนสีเหลือง)</li>
+      <li>ใส่<b>รหัสผ่านเดิม</b> แล้วใส่<b>รหัสผ่านใหม่</b> 2 ครั้งให้ตรงกัน</li>
+      <li>กด <b>เปลี่ยนรหัสผ่าน</b> ครั้งต่อไปใช้รหัสใหม่เข้าสู่ระบบ</li>
+    </ol>
+    <p>รหัสผ่านใหม่ต้องยาว<b>อย่างน้อย 8 ตัวอักษร</b> และต้องไม่ซ้ำกับรหัสเดิม ไม่ใช่ <code>hos</code>+รหัสหน่วยบริการ และไม่ใช่ชื่อผู้ใช้ ควรผสมตัวอักษร ตัวเลข และสัญลักษณ์</p>
+    <div class="note info"><b>ลืมรหัสผ่าน:</b> ติดต่อผู้ดูแลระบบของเขตให้ตั้งรหัสใหม่ให้ (ดูหัวข้อ 9)</div>
+  </section>
+
+  <section id="assess">
+    <h2><span class="num">4</span>ประเมินตนเอง</h2>
+    <p>หลังเข้าสู่ระบบ จะเห็นหน้า <b>ประเมิน</b> ของโรงพยาบาลตัวเอง ด้านบนแสดง<b>ระดับเป้าหมาย</b>ของโรงพยาบาล ด้านขวา (บนมือถืออยู่ด้านล่าง) เป็น<b>แผงผลประเมิน</b>ซึ่งคำนวณใหม่ทุกครั้งที่ติ๊กหรือกรอกข้อมูล</p>
+    <p>รายการงานแบ่งเป็น 12 สาขา กดหัวสาขาเพื่อย่อหรือขยาย หรือใช้ปุ่ม <b>ย่อทุกสาขา / ขยายทุกสาขา</b></p>
+
+    <h3 id="tick">วิธีติ๊ก: งานถึงระดับเป้าหมาย</h3>
+    <p>☑ หมายถึง <b>ทำได้</b> ทุกงานติ๊กไว้ให้แล้ว ไล่ดูทีละสาขา แล้ว<b>เอาติ๊กออกเฉพาะงานที่โรงพยาบาลยังทำไม่ได้</b> งานนั้นจะเปลี่ยนเป็นสีแดงพร้อมป้าย "ทำไม่ได้"</p>
+    <div class="demo" aria-hidden="true">
+      <label class="item"><input type="checkbox" checked tabindex="-1"><span class="txt">ตัวอย่างงานที่ทำได้</span><span class="cant">ทำไม่ได้</span></label>
+      <label class="item is-cant"><input type="checkbox" tabindex="-1"><span class="txt">ตัวอย่างงานที่ทำไม่ได้</span><span class="cant">ทำไม่ได้</span></label>
+    </div>
+    <p class="demo-cap">ซ้าย: ติ๊กไว้ = ทำได้ · ขวา: เอาติ๊กออก = ทำไม่ได้</p>
+
+    <h3 id="next">งานระดับสูงกว่าเป้าหมาย (ไม่บังคับ)</h3>
+    <p>ท้ายแต่ละสาขามี<b>กรอบเส้นประสีเขียว</b>แสดงงานของระดับที่สูงกว่าเป้าหมาย 1 ระดับ เช่น เป้าหมาย S จะเห็นงานระดับ S+ งานในกรอบนี้<b>ว่างไว้</b> ให้ติ๊กถ้ามีงานที่สามารถทำได้ในระดับนี้ เพื่อเป็นข้อมูลด้านศักยภาพเพิ่มเติม</p>
+    <div class="demo" aria-hidden="true">
+      <label class="item nx is-can"><input type="checkbox" checked tabindex="-1"><span class="txt">ตัวอย่างงานระดับสูงกว่าที่ทำได้</span><span class="can">ทำได้</span></label>
+      <label class="item nx"><input type="checkbox" tabindex="-1"><span class="txt">ตัวอย่างงานที่ไม่ได้ติ๊ก</span><span class="can">ทำได้</span></label>
+    </div>
+    <ul>
+      <li>ไม่ประเมินส่วนนี้ก็ได้ และ<b>ไม่มีผลต่อการผ่านเกณฑ์ระดับเป้าหมาย</b> งานที่ไม่ได้ติ๊กหมายถึง "ยังไม่ได้ระบุ" ไม่ได้แปลว่าทำไม่ได้</li>
+      <li>โรงพยาบาลเป้าหมาย P+ ไม่มีส่วนนี้ เพราะเป็นระดับสูงสุดแล้ว</li>
+      <li>บางสาขาไม่มีงานใหม่ในระดับถัดไป จะขึ้นข้อความว่า "ไม่มีงานเพิ่มในสาขานี้"</li>
+    </ul>
+
+    <h3 id="dentist">จำนวนทันตแพทย์</h3>
+    <table><tbody>
+      <tr><th style="width:34%">ทันตแพทย์ทั้งหมด (คน)</th><td>นับรวมทันตแพทย์ part-time และผู้ลาศึกษาต่อ</td></tr>
+      <tr><th>หลังปริญญา (คน)</th><td>ผู้ผ่านหลักสูตร 4 เดือนขึ้นไป จนถึงทันตแพทย์ประจำบ้านที่ยังไม่ได้วุฒิบัตร</td></tr>
+      <tr><th>board (สาขา)</th><td>จำนวน<b>สาขา</b>ที่มีวุฒิบัตร/อนุมัติบัตร (นับเป็นสาขา ไม่ใช่นับคน)</td></tr>
+    </tbody></table>
+    <p>ไม่มีให้ใส่ <code>0</code> ต้องกรอกครบทั้ง 3 ช่องก่อนยืนยัน ใต้ช่องกรอกจะมี<b>ข้อมูลจากระบบ DentPS</b> ให้เทียบ ถ้าไม่ตรงกับความจริงในปัจจุบัน ให้กรอกตามจริง</p>
+    <p>จากนั้นกรอก<b>ชื่อ-สกุลผู้ประเมิน</b> (บังคับ) และ<b>ตำแหน่ง</b> ผู้รับผิดชอบงานทันตกรรมของโรงพยาบาลเป็นผู้ยืนยันผล</p>
+
+    <h3 id="check">ตรวจข้อมูลก่อนยืนยัน</h3>
+    <p>แผงผลประเมินมีกล่อง <b>"ตรวจข้อมูลก่อนยืนยัน"</b> ระบบตรวจจากข้อมูลที่กรอก แบ่ง 3 ระดับ</p>
+    <table><thead><tr><th>ระดับ</th><th>ความหมาย</th><th>ตัวอย่าง</th></tr></thead><tbody>
+      <tr><td><span class="pill sp-bad">ผิดพลาด</span></td><td>ต้องแก้ก่อน จึงยืนยันได้</td><td>หลังปริญญามากกว่าทันตแพทย์ทั้งหมด</td></tr>
+      <tr><td><span class="pill sp-draft">ควรตรวจทาน</span></td><td>น่าสงสัย ตรวจแล้วถ้าถูกต้องยืนยันได้</td><td>ทำงานระดับสูงได้ แต่งานระดับต่ำกว่าในสาขาเดียวกันทำไม่ได้ · ทำงานปฐมภูมิระดับ S ไม่ได้ · ระบุว่าทำไม่ได้เกือบทุกงาน</td></tr>
+      <tr><td><span class="pill sp-none">ข้อสังเกต</span></td><td>ไม่ใช่ข้อผิด เป็นข้อมูลประกอบ</td><td>ตัวเลขทันตแพทย์ไม่ตรงกับ DentPS · ไม่ได้กรอกตำแหน่ง</td></tr>
+    </tbody></table>
+
+    <h3 id="save">บันทึกร่างและยืนยัน</h3>
+    <ul>
+      <li><b>บันทึกร่าง</b> เก็บไว้ก่อนเมื่อยังไม่เสร็จ กลับมาทำต่อได้ ร่างยัง<b>ไม่ถูกนับ</b>ในภาพรวมของเขต</li>
+      <li><b>ยืนยันผลประเมิน</b> กดครั้งแรกระบบจะสรุปให้ดู เช่น "ทำไม่ได้ 5 งาน ใน 3 สาขา" ถ้าถูกต้อง กด <b>"กดอีกครั้งเพื่อยืนยัน"</b> ภายใน 20 วินาที</li>
+      <li>ยืนยันแล้ว<b>แก้ไขได้ตลอด</b> ปุ่มจะเปลี่ยนเป็น <b>บันทึกการแก้ไข</b> ระบบเก็บประวัติการบันทึกทุกครั้ง</li>
+      <li>ถ้าปิดหน้าเว็บทั้งที่ยังมีการแก้ไขที่ไม่ได้บันทึก เบราว์เซอร์จะถามก่อน ด้านล่างจะขึ้นว่า "มีการแก้ไขที่ยังไม่บันทึก"</li>
+    </ul>
+  </section>
+
+  <section id="result">
+    <h2><span class="num">5</span>อ่านผลประเมิน</h2>
+    <ul>
+      <li><b>ผ่าน/ยังไม่ผ่านเกณฑ์ระดับเป้าหมาย</b> และ<b>ระดับที่ผ่านเกณฑ์จริง</b> (อาจต่ำกว่าเป้าหมาย)</li>
+      <li>สรุป 4 ด้าน: ทันตกรรมปฐมภูมิ · สาขาหลัก 4 สาขา · งานเฉพาะทางอื่น · ทันตแพทย์</li>
+      <li><span style="color:var(--bad);font-weight:700">ต้องพัฒนาให้ทำได้</span> คืองานที่ต้องทำให้ได้จึงจะผ่านเกณฑ์</li>
+      <li><b>งานเฉพาะทางอื่น</b>: ถ้ายังไม่ครบจำนวนสาขาที่เกณฑ์กำหนด ระบบแนะนำให้เริ่มจากสาขาที่ขาดงานน้อยที่สุด</li>
+      <li><span style="color:var(--opt);font-weight:700">ทำไม่ได้ แต่ไม่กระทบการผ่านเกณฑ์</span> เป็นโอกาสพัฒนาเพิ่มเติม</li>
+      <li><span style="color:var(--ok);font-weight:700">ศักยภาพเกินระดับเป้าหมาย</span> แสดงงานระดับสูงกว่าที่ติ๊กว่าทำได้</li>
+    </ul>
+  </section>
+
+  <section id="criteria">
+    <h2><span class="num">6</span>หลักเกณฑ์ SAP โดยย่อ</h2>
+    <p>ผ่านเกณฑ์ระดับใด ต้องผ่านครบทั้ง 4 ข้อของระดับนั้น</p>
+    <ol>
+      <li><b>ทันตกรรมปฐมภูมิ</b> ทำได้ครบทุกงาน</li>
+      <li><b>สาขาหลัก 4 สาขา</b> (ศัลยศาสตร์ช่องปากฯ · ทันตกรรมประดิษฐ์ · รักษาคลองรากฟัน · ปริทันต์) ทำได้ครบทุกงานตามระดับ ทั้ง 4 สาขา</li>
+      <li><b>งานเฉพาะทางอื่น</b> ทำได้ครบตามจำนวนสาขาขั้นต่ำของแต่ละระดับ</li>
+      <li><b>ทันตแพทย์</b> จำนวนรวม หลังปริญญา และ board ถึงเกณฑ์ของระดับนั้น</li>
+    </ol>
+    <p>ตัวเลขเกณฑ์และรายการงานทุกระดับ ดูได้ที่เมนู <b>เกณฑ์อ้างอิง</b> ในระบบ</p>
+  </section>
+
+  <section id="overview">
+    <h2><span class="num">7</span>ภาพรวมเขต</h2>
+    <div class="note info"><b>ช่วงทดลอง:</b> ทุกบัญชีรวมถึงโรงพยาบาลเห็นเมนูกลุ่ม "ภาพรวมเขต" แต่ประเมินและแก้ไขได้เฉพาะของโรงพยาบาลตัวเองเท่านั้น</div>
+    <table><tbody>
+      <tr><th style="width:24%">Dashboard</th><td>ผลประเมินรายจังหวัด · ระดับเป้าหมายเทียบระดับที่ผ่านจริง · ทันตแพทย์เทียบเกณฑ์ · ศักยภาพเกินระดับเป้าหมาย · ศักยภาพรายสาขา (Radar สาขาหลัก/สาขารอง) · ทันตแพทย์เฉพาะทาง</td></tr>
+      <tr><th>การส่งข้อมูล</th><td>โรงพยาบาลที่ยืนยันแล้ว / บันทึกร่าง / ยังไม่เริ่ม · กราฟการยืนยันสะสมรายวัน · รายชื่อโรงพยาบาลพร้อมวันที่บันทึก</td></tr>
+      <tr><th>กำลังคนเฉพาะทาง</th><td>ทันตแพทย์เฉพาะทาง (จาก DentPS) เทียบกับศักยภาพรายสาขา · สาขาที่พัฒนาได้เร็ว · สาขาที่ต้องวางแผนกำลังคน · ผู้ลาศึกษาต่อ · ตารางโรงพยาบาล × สาขา</td></tr>
+    </tbody></table>
+    <p>ชี้เมาส์ที่แท่งกราฟหรือช่องตารางเพื่อดูรายชื่อโรงพยาบาล ผู้ดูแลเขตเลือกจังหวัดได้จากช่องด้านบน กด <b>โหลดข้อมูลล่าสุด</b> เพื่อดึงข้อมูลใหม่</p>
+  </section>
+
+  <section id="admin">
+    <h2><span class="num">8</span>หน้าของผู้ดูแลระบบ</h2>
+    <p>บัญชีผู้ดูแลจังหวัดเห็นข้อมูลทุกโรงพยาบาลในจังหวัด บัญชีผู้ดูแลเขตเห็นทั้งเขต ทั้งสองแบบ<b>ดูได้อย่างเดียว</b> บันทึกแทนโรงพยาบาลไม่ได้</p>
+    <ul>
+      <li><b>การส่งข้อมูล</b> กด <b>คัดลอกรายชื่อที่ยังไม่ยืนยัน</b> ได้ข้อความแยกจังหวัด พร้อมวางในไลน์กลุ่มเพื่อติดตาม ร่างที่ไม่ได้บันทึกเกิน 7 วันมีป้าย "ค้าง"</li>
+      <li><b>คุณภาพข้อมูล</b> รายชื่อโรงพยาบาลที่มีข้อผิดพลาดหรือข้อควรตรวจทาน คลิกประเภทเพื่อกรอง และคัดลอกเป็นตารางไปวางใน Excel ได้ (ข้อสังเกตอย่างเดียวซ่อนไว้ ติ๊กเพื่อแสดง)</li>
+      <li><b>รายงานราย รพ.</b> ตารางสถานะ · งานที่โรงพยาบาลทำไม่ได้จัดอันดับ · รายการที่ต้องพัฒนาของแต่ละโรงพยาบาล · คัดลอกเป็นตารางวางใน Excel</li>
+      <li>คลิกแถวในตารางเพื่อเปิดดูแบบประเมินของโรงพยาบาลนั้น</li>
+    </ul>
+  </section>
+
+  <section id="users">
+    <h2><span class="num">9</span>จัดการผู้ใช้และรหัสผ่าน</h2>
+    <p>รายชื่อผู้ใช้อยู่ในชีต <b>ผู้ใช้</b> ของไฟล์ Google Sheet <b>"ทะเบียนผู้ใช้ เขตสุขภาพที่ 9"</b></p>
+    <table><tbody>
+      <tr><th style="width:30%">ตั้งรหัสผ่านใหม่ให้ผู้ใช้</th><td>พิมพ์รหัส (อย่างน้อย 8 ตัวอักษร) ในคอลัมน์ <b>ตั้งรหัสผ่านใหม่</b> ระบบแปลงเป็นรหัสลับแล้วลบข้อความที่พิมพ์ออกทันที แจ้งรหัสให้ผู้ใช้ และแนะนำให้เปลี่ยนเองอีกครั้ง</td></tr>
+      <tr><th>รีเซ็ตเป็นรหัสเริ่มต้น</th><td>ลบค่าในคอลัมน์ <b>password_hash</b> และ <b>salt</b> ของผู้ใช้นั้น (บัญชีโรงพยาบาลจะกลับไปใช้ <code>hos</code>+รหัส)</td></tr>
+      <tr><th>เปิด/ปิดบัญชี</th><td>คอลัมน์ <b>สถานะ</b>: "ใช้งาน" = เข้าได้ ค่าอื่น = เข้าไม่ได้ บัญชีผู้ดูแล (admin-r9, admin-จังหวัด) ต้องตั้งรหัสและเปลี่ยนเป็น "ใช้งาน" ก่อนใช้</td></tr>
+      <tr><th>ดูประวัติ</th><td>ชีต <b>บันทึกการเข้าใช้</b> เก็บการเข้าสู่ระบบ การล็อก และการเปลี่ยนรหัสผ่าน</td></tr>
+    </tbody></table>
+    <div class="note warn">ห้ามแก้ชื่อชีตหรือลำดับคอลัมน์ในไฟล์ทะเบียนผู้ใช้และไฟล์ฐานข้อมูล SAP เพราะระบบอ่านตามตำแหน่งคอลัมน์ · ประวัติการแก้ไขของ Google Sheet ยังเห็นรหัสที่พิมพ์ในคอลัมน์ "ตั้งรหัสผ่านใหม่" จึงควรจำกัดคนที่แก้ไขไฟล์ทะเบียนผู้ใช้ได้ และให้ผู้ใช้เปลี่ยนรหัสเองหลังได้รับ</div>
+  </section>
+
+  <section id="dentps">
+    <h2><span class="num">10</span>นำเข้าข้อมูลทันตแพทย์เฉพาะทาง (DentPS)</h2>
+    <ol class="steps">
+      <li>ส่งออกไฟล์ <code>hospital-specialist-summary.csv</code> จาก DentPS</li>
+      <li>เปิดไฟล์ Google Sheet ที่มีเมนู <b>SAP ทันตกรรม</b> แล้วเลือก <b>นำเข้าข้อมูลทันตแพทย์เฉพาะทาง (DentPS CSV)</b> (ครั้งแรกต้องกดอนุญาตสิทธิ์)</li>
+      <li>เลือกไฟล์ แล้วกด <b>นำเข้า</b> ระบบแทนที่ข้อมูลเดิมทั้งหมด และใช้วันที่แก้ไขไฟล์เป็น "ข้อมูล ณ"</li>
+      <li>เปิดหน้าเว็บ แล้วกด <b>โหลดข้อมูลล่าสุด</b></li>
+    </ol>
+  </section>
+
+  <section id="faq" class="faq">
+    <h2><span class="num">11</span>คำถามที่พบบ่อย</h2>
+    <details><summary>ลืมรหัสผ่าน ทำอย่างไร</summary><p>ติดต่อผู้ดูแลระบบของเขตให้ตั้งรหัสใหม่หรือรีเซ็ตเป็นรหัสเริ่มต้น (หัวข้อ 9) แล้วเปลี่ยนรหัสเองหลังเข้าสู่ระบบ</p></details>
+    <details><summary>ขึ้นว่า "ใส่รหัสผ่านผิดเกิน 5 ครั้ง"</summary><p>รอ 15 นาทีแล้วลองใหม่ ถ้ายังจำรหัสไม่ได้ ให้ติดต่อผู้ดูแลระบบ</p></details>
+    <details><summary>ขึ้นว่า "บัญชีถูกปิด" หรือ "ไม่มีสิทธิ์ใช้แอปนี้"</summary><p>ติดต่อผู้ดูแลระบบให้เปลี่ยนสถานะบัญชีเป็น "ใช้งาน" ในทะเบียนผู้ใช้</p></details>
+    <details><summary>เคยบันทึกไว้แล้ว ทำไมเครื่องหมายติ๊กกลับด้าน</summary><p>ระบบปรับวิธีติ๊กเป็น ☑ = ทำได้ ข้อมูลเดิมยังอยู่ครบ งานที่เคยระบุว่าทำไม่ได้จะแสดงเป็นช่องว่างสีแดง ไม่ต้องกรอกใหม่</p></details>
+    <details><summary>ยืนยันแล้วแก้ไขได้ไหม</summary><p>ได้ เปิดหน้าประเมิน แก้ไข แล้วกด "บันทึกการแก้ไข" ระบบคำนวณผลใหม่และเก็บประวัติการแก้ไข</p></details>
+    <details><summary>บันทึกไม่สำเร็จ หรือโหลดข้อมูลไม่สำเร็จ</summary><p>ตรวจการเชื่อมต่ออินเทอร์เน็ต แล้วลองใหม่อีกครั้ง ถ้าขึ้นว่า "เซสชันหมดอายุ" ให้เข้าสู่ระบบใหม่ (ข้อมูลที่ยังไม่บันทึกอาจหายไป ควรบันทึกร่างเป็นระยะ) ถ้ายังไม่ได้ให้แจ้งผู้ดูแลระบบพร้อมข้อความที่ขึ้นบนหน้าจอ</p></details>
+    <details><summary>ทำไมระบบเตือนว่าตัวเลขทันตแพทย์ไม่ตรงกับ DentPS</summary><p>เป็นข้อสังเกตเท่านั้น ไม่ใช่ข้อผิด ข้อมูลใน DentPS อาจยังไม่เป็นปัจจุบัน ให้กรอกตามความเป็นจริงของโรงพยาบาล</p></details>
+    <details><summary>ทำไมเห็นข้อมูลของโรงพยาบาลอื่น</summary><p>ในช่วงทดลอง ทุกบัญชีเห็นภาพรวมของเขตเพื่อใช้เรียนรู้และวางแผนร่วมกัน แต่ประเมินและแก้ไขได้เฉพาะของโรงพยาบาลตัวเอง</p></details>
+    <details><summary>ใช้บนมือถือได้ไหม</summary><p>ได้ เมนูจะอยู่ด้านบนเป็นแถบเลื่อนซ้าย-ขวา แผงผลประเมินอยู่ใต้รายการงาน</p></details>
+  </section>
+
+  <p style="color:var(--muted);font-size:.8rem;text-align:center">แบบประเมินตนเอง SAP ทันตกรรม · เขตสุขภาพที่ 9</p>
+</article>
+</div>
+</body>
+</html>

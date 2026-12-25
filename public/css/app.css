@@ -518,3 +518,8 @@ tr.mine td{background:var(--primary-weak)}
 .modalbox .field input{font-size:1rem;padding:10px 12px}
 .modalbox .lhint{margin:0;font-size:.76rem;color:var(--muted)}
 .mbtns{display:flex;gap:8px;justify-content:flex-end}
+.sidenav .navlink{display:flex;align-items:center;gap:10px;color:var(--fg);text-decoration:none;padding:9px 10px;border-radius:9px;font-size:.92rem;font-weight:600}
+.sidenav .navlink svg{width:18px;height:18px;flex:none;color:var(--muted)}
+.sidenav .navlink:hover{background:var(--surface-2)}
+@media(max-width:900px){.sidenav .navlink{white-space:nowrap;padding:8px 10px;font-size:.86rem}}
+.loginbox .lhint a{color:var(--primary);font-weight:600}

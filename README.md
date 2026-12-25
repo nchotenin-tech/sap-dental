@@ -66,6 +66,7 @@ Cloudflare Worker (src/worker.js)
 | `src/worker.js` | Cloudflare Worker: หน้าเว็บ, login/logout, ส่งต่อคำขอไป Apps Script |
 | `src/lib.js` | session token และการตรวจข้อมูล (แยกไฟล์เพราะ Cloudflare ห้าม named export ที่ไม่ใช่ handler ใน worker.js) |
 | `public/` | หน้าเว็บ (`index.html`, `css/app.css`, `js/app.js`, `icons/`) |
+| `public/manual.html` | คู่มือการใช้งานสำหรับ รพ. และผู้ดูแล (เปิดจากเมนูหรือหน้า login · พิมพ์เป็น PDF ได้) |
 | `public/js/sap-workforce.js` | สรุปทันตแพทย์เฉพาะทาง DentPS และจับคู่กับหมวดงาน SAP |
 | `public/js/sap-quality.js` | กฎตรวจคุณภาพข้อมูล (ใช้เฉพาะหน้าเว็บ) |
 | `public/js/sap-evaluate.js` | ตรรกะประเมินเกณฑ์ SAP ต้องเหมือนกับใน `apps-script/Code.gs` ทุกตัวอักษร |
