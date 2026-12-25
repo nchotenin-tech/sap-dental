@@ -66,3 +66,31 @@ test('ผิด 5 ครั้งล็อก 15 นาที', () => {
   delete a.cache['fail:10702'];                                      // หมดเวลาล็อก
   assert.equal(login(a, '10702', 'hos10702').ok, true);
 });
+
+const change = (a, username, oldPassword, newPassword, app = 'sap-dental') => a.post({ action: 'changePassword', key: 'auth-key', app, username, oldPassword, newPassword });
+
+test('ผู้ใช้เปลี่ยนรหัสผ่านเองได้ เมื่อรู้รหัสเดิม', () => {
+  const a = createAuth();
+  const r = change(a, '10702', 'hos10702', 'Molar-2026!');
+  assert.equal(r.ok, true);
+  const row = a.sheets['ผู้ใช้'].d[1];
+  assert.match(String(row[9]), /^[0-9a-f]{64}$/);
+  assert.notEqual(String(row[9]), 'Molar-2026!');
+  assert.match(String(row[13]), /เปลี่ยนรหัสผ่านเอง/);
+  assert.match(login(a, '10702', 'hos10702').error, /ไม่ถูกต้อง/);
+  const ok = login(a, '10702', 'Molar-2026!');
+  assert.equal(ok.ok, true);
+  assert.equal(ok.data.user.defaultPassword, false);
+  assert.ok(a.sheets['บันทึกการเข้าใช้'].d.some(x => x[3] === 'เปลี่ยนรหัสผ่าน'));
+});
+
+test('เปลี่ยนรหัสผ่าน: ตรวจรหัสเดิมและความปลอดภัยของรหัสใหม่', () => {
+  const a = createAuth();
+  assert.match(change(a, '10702', 'wrong-old', 'Molar-2026!').error, /รหัสผ่านเดิมไม่ถูกต้อง/);
+  assert.match(change(a, '10702', 'hos10702', 'short').error, /อย่างน้อย 8/);
+  assert.match(change(a, '10702', 'hos10702', 'hos10702').error, /ไม่ซ้ำกับรหัสเดิม|รหัสเริ่มต้น/);
+  assert.match(change(a, '10702', 'hos10702', 'HOS10702').error, /รหัสเริ่มต้น/);
+  assert.equal(a.sheets['ผู้ใช้'].d[1][9], '');                      // ยังไม่ถูกเปลี่ยน
+  for (let i = 0; i < 5; i++) change(a, '10703', 'nope', 'Molar-2026!');
+  assert.match(login(a, '10703', 'hos10703').error, /รอ 15 นาที/);    // ผิดรหัสเดิมนับรวมกับการล็อก login
+});

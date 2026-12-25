@@ -508,3 +508,13 @@ tr.mine td{background:var(--primary-weak)}
 .nextopt .nt{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .nextopt .nt b{color:var(--ok)}
 .nextopt small{margin-left:0}
+/* เปลี่ยนรหัสผ่าน */
+.pwbanner{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pwbanner span{flex:1;min-width:0}
+.modal{position:fixed;inset:0;z-index:60;background:rgba(10,25,30,.45);display:grid;place-items:center;padding:16px}
+.modalbox{width:min(420px,100%);background:var(--surface);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow);padding:22px 22px 18px;display:flex;flex-direction:column;gap:12px;max-height:calc(100vh - 32px);overflow:auto}
+.modalbox h2{font-size:1.2rem}
+.modalbox .lsub{margin:-6px 0 2px;color:var(--muted);font-size:.86rem}
+.modalbox .field input{font-size:1rem;padding:10px 12px}
+.modalbox .lhint{margin:0;font-size:.76rem;color:var(--muted)}
+.mbtns{display:flex;gap:8px;justify-content:flex-end}

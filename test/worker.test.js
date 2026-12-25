@@ -145,3 +145,22 @@ test('Apps Script ตอบไม่ใช่ JSON หรือติดต่�
 test('worker.js export แค่ default (Cloudflare ถือว่า named export เป็น entrypoint)', () => {
   assert.deepEqual(Object.keys(workerModule), ['default']);
 });
+
+test('เปลี่ยนรหัสผ่าน: ใช้ชื่อผู้ใช้จาก session ได้ cookie ใหม่ และ login ด้วยรหัสใหม่ได้', async () => {
+  const { auth } = wire();
+  const { cookie } = await loginCookie('10702', 'hos10702');
+  assert.equal((await req('/api/password', post('/api/password', { oldPassword: 'hos10702', newPassword: 'Molar-2026!' }))).status, 401);   // ไม่มี session
+  const bad = await req('/api/password', post('/api/password', { oldPassword: 'wrong', newPassword: 'Molar-2026!' }, { cookie }));
+  assert.equal(bad.status, 422);
+  assert.match((await bad.json()).error, /รหัสผ่านเดิม/);
+  // ส่ง username ของคนอื่นมาด้วยก็ไม่มีผล
+  const r = await req('/api/password', post('/api/password', { username: '10970', oldPassword: 'hos10702', newPassword: 'Molar-2026!' }, { cookie }));
+  assert.equal(r.status, 200);
+  const j = await r.json();
+  assert.equal(j.data.user.defaultPassword, false);
+  const newCookie = (r.headers.get('set-cookie') || '').split(';')[0];
+  assert.equal((await (await req('/api/me', { headers: { cookie: newCookie } })).json()).data.user.defaultPassword, false);
+  assert.equal((await loginCookie('10702', 'Molar-2026!')).r.status, 200);
+  assert.equal((await loginCookie('10970', 'hos10970')).r.status, 200);        // บัญชีอื่นไม่ถูกเปลี่ยน
+  assert.ok(auth.sheets['บันทึกการเข้าใช้'].d.some(x => x[1] === '10702' && x[3] === 'เปลี่ยนรหัสผ่าน'));
+});

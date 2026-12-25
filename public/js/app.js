@@ -28,7 +28,7 @@ var TYPE_LABEL={"รพ.":"โรงพยาบาล","จังหวัด":
 function showLogin(msg){
   USER=null; DATA=null; work={}; cur=null; openState={};
   VIEWS.forEach(function(v){ $("view-"+v).hidden=true; }); $("adminBar").hidden=true;
-  $("tabs").hidden=true; $("userBox").hidden=true; $("pwBanner").hidden=true; $("roBanner").hidden=true;
+  $("tabs").hidden=true; $("userBox").hidden=true; $("pwBanner").hidden=true; $("roBanner").hidden=true; $("pwModal").hidden=true;
   $("loading").hidden=true; $("loadError").hidden=true;
   $("view-login").hidden=false;
   var err=$("loginErr"); err.className="lerr"; err.hidden=!msg; err.textContent=msg||"";
@@ -1041,6 +1041,45 @@ $("qCopy").addEventListener("click",function(){
   document.addEventListener("mousemove",function(e){ if(on) place(e.clientX,e.clientY); });
   window.addEventListener("scroll",function(){ if(on){ tip.hidden=true; on=null; } },{passive:true});
 })();
+
+/* ---------------- เปลี่ยนรหัสผ่าน ---------------- */
+var pwLastFocus=null;
+function openPw(){
+  if(!USER) return;
+  pwLastFocus=document.activeElement;
+  ["pwOld","pwNew","pwNew2"].forEach(function(id){ $(id).value=""; $(id).type="password"; });
+  $("pwShow").checked=false; $("pwErr").hidden=true;
+  $("pwUser").value=USER.username;
+  $("pwWho").textContent=USER.name+" ("+USER.username+")";
+  $("pwModal").hidden=false; setTimeout(function(){ $("pwOld").focus(); },0);
+}
+function closePw(){ $("pwModal").hidden=true; if(pwLastFocus&&pwLastFocus.focus) pwLastFocus.focus(); }
+function pwError(msg,focusId){ var e=$("pwErr"); e.className="lerr"; e.hidden=false; e.textContent=msg; if(focusId) $(focusId).focus(); }
+$("pwBtn").addEventListener("click",openPw);
+$("pwBtn2").addEventListener("click",openPw);
+$("pwCancel").addEventListener("click",closePw);
+$("pwModal").addEventListener("click",function(e){ if(e.target===$("pwModal")) closePw(); });
+document.addEventListener("keydown",function(e){ if(e.key==="Escape" && !$("pwModal").hidden) closePw(); });
+$("pwShow").addEventListener("change",function(e){ ["pwOld","pwNew","pwNew2"].forEach(function(id){ $(id).type=e.target.checked?"text":"password"; }); });
+$("pwForm").addEventListener("submit",function(e){
+  e.preventDefault();
+  var o=$("pwOld").value, n=$("pwNew").value, n2=$("pwNew2").value;
+  if(!o) return pwError("กรอกรหัสผ่านเดิม","pwOld");
+  if(n.length<8) return pwError("รหัสผ่านใหม่ต้องยาวอย่างน้อย 8 ตัวอักษร","pwNew");
+  if(n!==n2) return pwError("รหัสผ่านใหม่ทั้งสองช่องไม่ตรงกัน","pwNew2");
+  if(n===o) return pwError("รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสเดิม","pwNew");
+  if(USER.hcode && n.toLowerCase()==="hos"+USER.hcode.toLowerCase()) return pwError("รหัสผ่านใหม่ต้องไม่ใช่รหัสเริ่มต้น","pwNew");
+  $("pwSave").disabled=true; $("pwSave").textContent="กำลังบันทึก…"; $("pwErr").hidden=true;
+  api("/api/password",{oldPassword:o,newPassword:n}).then(function(d){
+    $("pwSave").disabled=false; $("pwSave").textContent="เปลี่ยนรหัสผ่าน";
+    USER=d.user; $("pwBanner").hidden=true; closePw();
+    toast("เปลี่ยนรหัสผ่านแล้ว ครั้งต่อไปใช้รหัสผ่านใหม่เข้าสู่ระบบ");
+  }).catch(function(ex){
+    $("pwSave").disabled=false; $("pwSave").textContent="เปลี่ยนรหัสผ่าน";
+    if(ex.status===401) return;
+    pwError(ex.message, /เดิม/.test(ex.message)?"pwOld":"pwNew");
+  });
+});
 
 /* ---------------- reference ---------------- */
 function renderRule(){

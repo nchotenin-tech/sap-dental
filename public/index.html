@@ -20,6 +20,7 @@
   </div>
   <div class="userbox" id="userBox" hidden>
     <span class="uname"><b id="userName"></b><small id="userRole"></small></span>
+    <button class="btn-mini" id="pwBtn" type="button">เปลี่ยนรหัสผ่าน</button>
     <button class="btn-mini" id="logoutBtn" type="button">ออกจากระบบ</button>
   </div>
   <button class="icbtn" id="themeBtn" title="สลับโหมดสว่าง/มืด" aria-label="สลับธีม"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z"/></svg></button>
@@ -55,7 +56,7 @@
       <p class="lhint" id="loginHint">รหัสผ่านเริ่มต้นของโรงพยาบาลคือ hos ตามด้วยรหัสหน่วยบริการ · ลืมรหัสผ่านติดต่อผู้ดูแลระบบของเขต</p>
     </form>
   </section>
-  <div class="pwbanner" id="pwBanner" hidden>บัญชีนี้ยังใช้รหัสผ่านเริ่มต้น ซึ่งคนที่รู้รหัสหน่วยบริการเดาได้ แนะนำให้ติดต่อผู้ดูแลระบบของเขตเพื่อตั้งรหัสผ่านใหม่</div>
+  <div class="pwbanner" id="pwBanner" hidden><span>บัญชีนี้ยังใช้รหัสผ่านเริ่มต้น ซึ่งคนที่รู้รหัสหน่วยบริการเดาได้ แนะนำให้เปลี่ยนรหัสผ่าน</span><button class="btn-mini" id="pwBtn2" type="button">เปลี่ยนรหัสผ่านตอนนี้</button></div>
   <div class="robanner" id="roBanner" hidden>มุมมองผู้ดูแล: ดูผลการประเมินได้อย่างเดียว การติ๊กและบันทึกทำได้เฉพาะบัญชีของโรงพยาบาล</div>
   <div id="loading" class="loading" hidden><div class="spinner"></div>กำลังโหลดข้อมูลจาก Google Sheet…</div>
   <div id="loadError" class="errorbox" hidden></div>
@@ -205,6 +206,20 @@
 
   <div class="foot">แบบประเมินตนเอง SAP ทันตกรรม · เขตสุขภาพที่ 9 · ข้อมูลบันทึกใน Google Sheet</div>
 </main>
+</div>
+<div class="modal" id="pwModal" hidden>
+  <form class="modalbox" id="pwForm" role="dialog" aria-modal="true" aria-labelledby="pwTitle" novalidate>
+    <h2 id="pwTitle">เปลี่ยนรหัสผ่าน</h2>
+    <p class="lsub" id="pwWho"></p>
+    <input type="text" id="pwUser" name="username" autocomplete="username" hidden>
+    <label class="field" for="pwOld"><span>รหัสผ่านเดิม</span><input type="password" id="pwOld" autocomplete="current-password"></label>
+    <label class="field" for="pwNew"><span>รหัสผ่านใหม่ (อย่างน้อย 8 ตัวอักษร)</span><input type="password" id="pwNew" autocomplete="new-password"></label>
+    <label class="field" for="pwNew2"><span>ยืนยันรหัสผ่านใหม่</span><input type="password" id="pwNew2" autocomplete="new-password"></label>
+    <label class="toggle"><input type="checkbox" id="pwShow"> แสดงรหัสผ่าน</label>
+    <div class="lerr" id="pwErr" role="alert" hidden></div>
+    <div class="mbtns"><button type="button" class="btn btn-ghost" id="pwCancel">ยกเลิก</button><button type="submit" class="btn btn-primary" id="pwSave">เปลี่ยนรหัสผ่าน</button></div>
+    <p class="lhint">รหัสผ่านใหม่ใช้ได้ทันทีในครั้งถัดไปที่เข้าสู่ระบบ · ลืมรหัสผ่านติดต่อผู้ดูแลระบบของเขต</p>
+  </form>
 </div>
 <div class="toast" id="toast" hidden></div>
 <div class="tip" id="tip" role="tooltip" hidden></div>

@@ -6,6 +6,8 @@
  *   {action: "login", key, app, username, password}
  *   -> {ok: true, data: {user: {username, name, type, hcode, province, email, defaultPassword}}}
  *   -> {ok: false, error}
+ *   {action: "changePassword", key, app, username, oldPassword, newPassword}
+ *   -> {ok: true, data: {changedAt}} · ผู้ใช้เปลี่ยนรหัสผ่านของตัวเอง (ต้องรู้รหัสเดิม) ผิดรหัสเดิมนับรวมกับการล็อกของ login
  * key ต้องตรงกับ Script property API_KEY (สร้างด้วยฟังก์ชัน createApiKey)
  *
  * รหัสผ่าน
@@ -37,6 +39,7 @@ function doPost(e) {
     catch (err) { throw new Error('รูปแบบคำขอไม่ถูกต้อง'); }
     checkKey_(body.key);
     if (body.action === 'login') return login_(body);
+    if (body.action === 'changePassword') return changePassword_(body);
     if (body.action === 'ping') return { service: 'auth-r9', time: new Date().toISOString() };
     throw new Error('ไม่รู้จักคำสั่ง ' + body.action);
   });
@@ -71,19 +74,17 @@ function createApiKey() {
 
 /* ------------------------------------------------------------------- login */
 
-function login_(b) {
-  var username = str_(b.username).toLowerCase();
-  var password = String(b.password == null ? '' : b.password);
-  var app = str_(b.app);
-  if (!username || !password) throw new Error('กรอกชื่อผู้ใช้และรหัสผ่าน');
-  if (!app) throw new Error('ไม่ระบุชื่อแอป');
-
+/**
+ * ตรวจชื่อผู้ใช้ + รหัสผ่าน + สิทธิ์ใช้แอป (ใช้ร่วมกันระหว่าง login และเปลี่ยนรหัสผ่าน)
+ * สำเร็จคืน {sh, row, r} · ไม่สำเร็จ throw และนับครั้งที่ผิด (ผิดเกิน MAX_FAILS ล็อก 15 นาที)
+ */
+function verifyUser_(username, password, app, action) {
   var cache = CacheService.getScriptCache();
   var failKey = 'fail:' + username;
   var fails = Number(cache.get(failKey) || 0);
   if (fails >= MAX_FAILS) {
-    log_(username, app, 'ถูกล็อก', '');
-    throw new Error('เข้าสู่ระบบผิดเกิน ' + MAX_FAILS + ' ครั้ง กรุณารอ 15 นาทีแล้วลองใหม่');
+    log_(username, app, 'ถูกล็อก', action);
+    throw new Error('ใส่รหัสผ่านผิดเกิน ' + MAX_FAILS + ' ครั้ง กรุณารอ 15 นาทีแล้วลองใหม่');
   }
 
   var sh = sheet_(SHEET.USERS);
@@ -102,15 +103,26 @@ function login_(b) {
 
   if (reason) {
     cache.put(failKey, String(fails + 1), LOCK_SECONDS);
-    log_(username, app, 'ไม่สำเร็จ', reason);
+    log_(username, app, 'ไม่สำเร็จ', action ? action + ': ' + reason : reason);
     // ไม่บอกว่าผิดที่ชื่อผู้ใช้หรือรหัสผ่าน ยกเว้นบัญชีที่ถูกปิดหรือไม่มีสิทธิ์ ซึ่งต้องติดต่อผู้ดูแล
     if (reason === 'บัญชีถูกปิด' || reason === 'ไม่มีสิทธิ์ใช้แอปนี้' || reason === 'ประเภทผู้ใช้ไม่ถูกต้อง')
       throw new Error(reason + ' กรุณาติดต่อผู้ดูแลระบบ');
-    throw new Error('ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง');
+    throw new Error(action ? 'รหัสผ่านเดิมไม่ถูกต้อง' : 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง');
   }
-
   cache.remove(failKey);
-  sh.getRange(idx + 2, C.LAST_LOGIN).setValue(new Date());
+  return { sh: sh, row: idx + 2, r: r };
+}
+
+function login_(b) {
+  var username = str_(b.username).toLowerCase();
+  var password = String(b.password == null ? '' : b.password);
+  var app = str_(b.app);
+  if (!username || !password) throw new Error('กรอกชื่อผู้ใช้และรหัสผ่าน');
+  if (!app) throw new Error('ไม่ระบุชื่อแอป');
+
+  var u = verifyUser_(username, password, app, '');
+  var r = u.r;
+  u.sh.getRange(u.row, C.LAST_LOGIN).setValue(new Date());
   log_(username, app, 'สำเร็จ', '');
   return {
     user: {
@@ -123,6 +135,31 @@ function login_(b) {
       defaultPassword: str_(r[C.HASH - 1]) === ''
     }
   };
+}
+
+/** ผู้ใช้เปลี่ยนรหัสผ่านของตัวเอง: ต้องรู้รหัสเดิม รหัสใหม่ 8–128 ตัวอักษร ไม่ใช่รหัสเริ่มต้นหรือชื่อผู้ใช้ */
+function changePassword_(b) {
+  var username = str_(b.username).toLowerCase();
+  var oldPw = String(b.oldPassword == null ? '' : b.oldPassword);
+  var newPw = String(b.newPassword == null ? '' : b.newPassword);
+  var app = str_(b.app);
+  if (!username || !oldPw || !newPw) throw new Error('กรอกรหัสผ่านเดิมและรหัสผ่านใหม่');
+  if (!app) throw new Error('ไม่ระบุชื่อแอป');
+  if (newPw.length < 8) throw new Error('รหัสผ่านใหม่ต้องยาวอย่างน้อย 8 ตัวอักษร');
+  if (newPw.length > 128) throw new Error('รหัสผ่านใหม่ยาวเกินไป');
+
+  var u = verifyUser_(username, oldPw, app, 'เปลี่ยนรหัสผ่าน');
+  var hcode = str_(u.r[C.HCODE - 1]);
+  if (newPw === oldPw) throw new Error('รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสเดิม');
+  if ((hcode && newPw.toLowerCase() === 'hos' + hcode.toLowerCase()) || newPw.toLowerCase() === username)
+    throw new Error('รหัสผ่านใหม่ต้องไม่ใช่รหัสเริ่มต้นหรือชื่อผู้ใช้ ซึ่งคนอื่นเดาได้');
+
+  var now = new Date();
+  var salt = Utilities.getUuid().replace(/-/g, '');
+  u.sh.getRange(u.row, C.HASH, 1, 3).setValues([[hashPassword_(salt, newPw), salt, now]]);
+  u.sh.getRange(u.row, C.NOTE).setValue('ผู้ใช้เปลี่ยนรหัสผ่านเอง (' + Utilities.formatDate(now, 'Asia/Bangkok', 'dd/MM/yyyy HH:mm') + ')');
+  log_(username, app, 'เปลี่ยนรหัสผ่าน', '');
+  return { changedAt: now.toISOString() };
 }
 
 function passwordOk_(r, password) {

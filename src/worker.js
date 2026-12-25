@@ -5,6 +5,7 @@
  *   POST /api/login   ตรวจชื่อผู้ใช้/รหัสผ่านกับ Auth API แล้วออก session cookie
  *   POST /api/logout  ลบ session cookie
  *   GET  /api/me      ผู้ใช้ที่ login อยู่
+ *   POST /api/password เปลี่ยนรหัสผ่านของผู้ใช้ที่ login อยู่ (ต้องใส่รหัสเดิม)
  *   GET  /api/init    ข้อมูลตั้งต้น + ผลที่บันทึกไว้ (เฉพาะ รพ. ที่ผู้ใช้มีสิทธิ์เห็น)
  *   POST /api/save    บันทึกผลประเมิน (เฉพาะผู้ใช้ประเภท รพ. และเฉพาะ รพ. ของตัวเอง)
  *
@@ -47,8 +48,9 @@ async function handleApi(request, env, url) {
   if (path === '/api/me' && request.method === 'GET') {
     return user ? json({ ok: true, data: { user: publicUser(user) } }) : json({ ok: false, error: 'กรุณาเข้าสู่ระบบ' }, 401);
   }
-  if (path !== '/api/init' && path !== '/api/save') return json({ ok: false, error: 'ไม่พบ API นี้' }, 404);
+  if (path !== '/api/init' && path !== '/api/save' && path !== '/api/password') return json({ ok: false, error: 'ไม่พบ API นี้' }, 404);
   if (!user) return json({ ok: false, error: 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่' }, 401, clearCookie());
+  if (path === '/api/password' && request.method === 'POST') return changePassword(request, env, user);
 
   const auth = { username: user.u, type: user.t, hcode: user.h, province: user.p };
   if (path === '/api/init' && request.method === 'GET') {
@@ -86,6 +88,23 @@ async function login(request, env) {
     u: String(u.username), n: String(u.name || u.username), t: u.type, h: String(u.hcode || ''), p: String(u.province || ''),
     d: !!u.defaultPassword, exp: Math.floor(Date.now() / 1000) + SESSION_SECONDS
   };
+  const token = await sign(session, env.SESSION_SECRET);
+  return json({ ok: true, data: { user: publicUser(session) } }, 200,
+    `${COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${SESSION_SECONDS}`);
+}
+
+async function changePassword(request, env, user) {
+  const parsed = await readJson(request);
+  if (parsed.error) return parsed.error;
+  const { oldPassword, newPassword } = parsed.value || {};
+  if (typeof oldPassword !== 'string' || typeof newPassword !== 'string' || !oldPassword || !newPassword)
+    return json({ ok: false, error: 'กรอกรหัสผ่านเดิมและรหัสผ่านใหม่' }, 400);
+  if (oldPassword.length > 128 || newPassword.length > 128) return json({ ok: false, error: 'รหัสผ่านยาวเกินไป' }, 400);
+  // ชื่อผู้ใช้มาจาก session เสมอ ไม่รับจากหน้าเว็บ จึงเปลี่ยนรหัสของคนอื่นไม่ได้
+  const r = await callScript(env.AUTH_URL, { action: 'changePassword', key: env.AUTH_API_KEY, app: APP_ID, username: user.u, oldPassword, newPassword });
+  if (r.status) return relay(r);
+  if (!r.data.ok) return json({ ok: false, error: r.data.error || 'เปลี่ยนรหัสผ่านไม่สำเร็จ' }, 422);
+  const session = { ...user, d: false, exp: Math.floor(Date.now() / 1000) + SESSION_SECONDS };
   const token = await sign(session, env.SESSION_SECRET);
   return json({ ok: true, data: { user: publicUser(session) } }, 200,
     `${COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${SESSION_SECONDS}`);
